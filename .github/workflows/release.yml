@@ -1,4 +1,4 @@
-name: Release (Windows & Linux)
+name: Release (Windows, macOS & Linux)
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 10
-      - uses: actions/setup-node@v4
+      - uses: setup-node@v4
         with:
           node-version: 22
       - name: Install Linux deps
@@ -42,6 +42,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
           Copy-Item target/release/bundle/windows/Avatarana-*-windows-x64-installer.zip dist-artifacts/
           Copy-Item target/release/bundle/windows/SHA256SUMS.txt dist-artifacts/
+      - name: Package macOS bundle
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          chmod +x packaging/macos/*.sh
+          ./packaging/macos/build-macos-package.sh 0.1.0
+          mkdir -p dist-artifacts
+          cp target/release/bundle/macos/*.zip dist-artifacts/
+          cp target/release/bundle/macos/SHA256SUMS.txt dist-artifacts/
       - name: Package Linux artifacts
         if: matrix.os == 'ubuntu-latest'
         shell: bash
