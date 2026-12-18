@@ -12,8 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
 echo "1/4 Building desktop UI bundle..."
-npm --prefix apps/desktop ci
-npm --prefix apps/desktop run build
+pnpm --dir apps/desktop install --frozen-lockfile
+pnpm --dir apps/desktop run build
 
 echo "2/4 Building Rust release binaries..."
 cargo build --release -p avatarana-desktop -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server

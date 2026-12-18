@@ -602,7 +602,7 @@ pub fn configure_or_repair_browsers(
         code: "INTERNAL_ERROR".into(),
         message: format!("manifest JSON serialization failed: {e}"),
     })?;
-    std::fs::write(&chromium_manifest_path, chromium_str).map_err(|e| CommandError {
+    std::fs::write(&chromium_manifest_path, &chromium_str).map_err(|e| CommandError {
         code: "STORAGE_ERROR".into(),
         message: format!("failed writing Chromium native host manifest: {e}"),
     })?;
@@ -621,7 +621,7 @@ pub fn configure_or_repair_browsers(
         code: "INTERNAL_ERROR".into(),
         message: format!("Firefox manifest JSON serialization failed: {e}"),
     })?;
-    std::fs::write(&firefox_manifest_path, firefox_str).map_err(|e| CommandError {
+    std::fs::write(&firefox_manifest_path, &firefox_str).map_err(|e| CommandError {
         code: "STORAGE_ERROR".into(),
         message: format!("failed writing Firefox native host manifest: {e}"),
     })?;
