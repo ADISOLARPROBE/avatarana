@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Avatarana</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <div class="brand">
+          <span class="dot" id="status-dot"></span>
+          <h1>Avatarana</h1>
+        </div>
+        <span id="status-text" class="badge">Checking…</span>
+      </header>
+
+      <form id="quick-add-form" class="form">
+        <input
+          id="url-input"
+          type="url"
+          placeholder="Paste download URL…"
+          required
+        />
+        <button type="submit">Add</button>
+      </form>
+
+      <div class="toggles">
+        <label class="toggle-row">
+          <span>Capture downloads</span>
+          <input type="checkbox" id="prompt-toggle" />
+        </label>
+
+        <label class="toggle-row">
+          <span>Floating button</span>
+          <input type="checkbox" id="autodetect-toggle" />
+        </label>
+
+        <label class="toggle-row">
+          <span id="site-host-label">Enable on this site</span>
+          <input type="checkbox" id="site-toggle" />
+        </label>
+      </div>
+
+      <div id="media-section" class="media-section" hidden>
+        <div class="media-head">Page Media</div>
+        <div id="media-list" class="media-list"></div>
+      </div>
+
+      <p id="feedback" class="feedback" hidden></p>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

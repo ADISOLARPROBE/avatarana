@@ -1,0 +1,20 @@
+[package]
+name = "avatarana-crawler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+avatarana-database.workspace = true
+avatarana-domain.workspace = true
+avatarana-security.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio-util.workspace = true

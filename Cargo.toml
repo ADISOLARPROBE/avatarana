@@ -1,0 +1,65 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/*",
+    "apps/cli",
+    "apps/native-host",
+    "apps/remote-server",
+    "apps/desktop/src-tauri",
+]
+default-members = [
+    "crates/*",
+    "apps/cli",
+    "apps/native-host",
+    "apps/remote-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+rust-version = "1.80"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = { version = "2", features = ["serde"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono", "uuid"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "deflate", "brotli"] }
+sha2 = "0.10"
+sha1 = "0.10"
+hex = "0.4"
+quick-xml = "0.42"
+rand = "0.8"
+subtle = "2"
+wasmi = "0.40"
+directories = "6"
+clap = { version = "4", features = ["derive"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tempfile = "3"
+
+avatarana-domain = { path = "crates/avatarana-domain" }
+avatarana-security = { path = "crates/avatarana-security" }
+avatarana-storage = { path = "crates/avatarana-storage" }
+avatarana-database = { path = "crates/avatarana-database" }
+avatarana-http = { path = "crates/avatarana-http" }
+avatarana-segments = { path = "crates/avatarana-segments" }
+avatarana-engine = { path = "crates/avatarana-engine" }
+avatarana-browser = { path = "crates/avatarana-browser" }
+avatarana-media = { path = "crates/avatarana-media" }
+avatarana-streaming = { path = "crates/avatarana-streaming" }
+avatarana-crawler = { path = "crates/avatarana-crawler" }
+avatarana-torrent = { path = "crates/avatarana-torrent" }
+avatarana-remote = { path = "crates/avatarana-remote" }
+avatarana-plugin = { path = "crates/avatarana-plugin" }
+avatarana-app = { path = "crates/avatarana-app" }

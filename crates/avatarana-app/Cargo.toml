@@ -1,0 +1,39 @@
+[package]
+name = "avatarana-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+avatarana-browser.workspace = true
+avatarana-crawler.workspace = true
+avatarana-database.workspace = true
+avatarana-domain.workspace = true
+avatarana-engine.workspace = true
+avatarana-http.workspace = true
+avatarana-media.workspace = true
+avatarana-plugin.workspace = true
+avatarana-remote.workspace = true
+avatarana-security.workspace = true
+avatarana-storage.workspace = true
+avatarana-streaming.workspace = true
+avatarana-torrent.workspace = true
+chrono.workspace = true
+directories.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true

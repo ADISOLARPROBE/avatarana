@@ -1,0 +1,20 @@
+[package]
+name = "avatarana-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+avatarana-database.workspace = true
+avatarana-domain.workspace = true
+avatarana-http.workspace = true
+avatarana-security.workspace = true
+avatarana-segments.workspace = true
+avatarana-storage.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true

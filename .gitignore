@@ -1,0 +1,16 @@
+target/
+**/*.rs.bk
+*.db
+*.db-shm
+*.db-wal
+*.avatarana.part
+.DS_Store
+Thumbs.db
+
+**/node_modules/
+*.tsbuildinfo
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+.env
+.env.*

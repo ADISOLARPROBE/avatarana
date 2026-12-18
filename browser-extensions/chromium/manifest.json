@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Avatarana Download Manager",
+  "version": "0.2.0",
+  "description": "Send browser downloads, links, and supported media URLs directly to Avatarana.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8CzXg974QMcGiE/XHBiQ0tpdQn03uzPucBHW1a/27YKi2tFzMvgcIqBEXAIhfJPpEB0wC3sqVEZgb0vpRj1Cl8vPcqGG+4vzMk/fiSpQXli059HUloFiXGnVt9GWUNm+HtPkQy2d1yzN4j6N8zaLHayRjWRJYLyHdKCtdXZx89wmbbPT67muxrW2W6id351ZOznCVVfkmntdu8ox1Lsh3jDN2zKDkRcNjzGmEeRsNbwQOexSoMtVtib76qwKBbkQFEexj77SUE552O9b4RfkA4adWLyQQFJrPK7r1tWBEsWSSo0DthFky2jSNMeR1Aqiw0+bOVJlyvjKpswyS09eHQIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "downloads",
+    "downloads.ui",
+    "contextMenus",
+    "nativeMessaging",
+    "storage",
+    "activeTab",
+    "tabs",
+    "webRequest",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content-panel.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Avatarana Download Manager",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  }
+}

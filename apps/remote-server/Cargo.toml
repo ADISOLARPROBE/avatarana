@@ -1,0 +1,20 @@
+[package]
+name = "avatarana-remote-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "avatarana-remote-server"
+path = "src/main.rs"
+
+[dependencies]
+avatarana-database.workspace = true
+avatarana-domain.workspace = true
+avatarana-engine.workspace = true
+avatarana-remote.workspace = true
+clap.workspace = true
+directories.workspace = true
+tokio.workspace = true
+tracing-subscriber.workspace = true

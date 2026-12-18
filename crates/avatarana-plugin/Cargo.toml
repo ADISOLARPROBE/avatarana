@@ -1,0 +1,18 @@
+[package]
+name = "avatarana-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+avatarana-database.workspace = true
+avatarana-domain.workspace = true
+avatarana-storage.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+wasmi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true

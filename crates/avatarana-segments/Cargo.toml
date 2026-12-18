@@ -1,0 +1,17 @@
+[package]
+name = "avatarana-segments"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+avatarana-domain.workspace = true
+avatarana-http.workspace = true
+avatarana-storage.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
