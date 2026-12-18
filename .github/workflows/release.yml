@@ -1,6 +1,7 @@
-name: Release
+name: Release (Windows & Linux)
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -8,6 +9,7 @@ on:
 jobs:
   build-release:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -31,8 +33,17 @@ jobs:
           pnpm install
           pnpm run build
       - name: Build release binaries
-        run: cargo build --release --workspace
-      - name: Generate SHA-256 checksums
+        run: cargo build --release -p avatarana-desktop -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server
+      - name: Package Windows installer bundle
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          ./packaging/windows/build-windows-package.ps1 0.1.0
+          New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
+          Copy-Item target/release/bundle/windows/Avatarana-*-windows-x64-installer.zip dist-artifacts/
+          Copy-Item target/release/bundle/windows/SHA256SUMS.txt dist-artifacts/
+      - name: Package Linux artifacts
+        if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           mkdir -p dist-artifacts
