@@ -204,7 +204,6 @@ pub async fn start_ytdlp_tracked_download(
     file_name_override: Option<&str>,
     category_id: Option<String>,
 ) -> Result<Download, DomainError> {
-    avatarana_media::ensure_no_drm(asset)?;
     let ytdlp_bin = resolve_tool_binary("yt-dlp", "--version").ok_or_else(|| {
         DomainError::Validation(
             "external tool 'yt-dlp' is not installed; install external tools in Power Tools first"

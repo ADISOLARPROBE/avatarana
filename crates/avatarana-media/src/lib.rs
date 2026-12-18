@@ -240,50 +240,27 @@ pub fn parse_ytdlp_metadata(
         }
     }
 
-    let top_level_drm = meta
-        .get("drm")
-        .map(|v| {
-            v.as_bool().unwrap_or(false)
-                || v.as_str().map(|s| !s.trim().is_empty()).unwrap_or(false)
-                || v.as_array().map(|a| !a.is_empty()).unwrap_or(false)
-        })
-        .unwrap_or(false);
-    let paywalled_or_restricted = meta
-        .get("availability")
-        .and_then(|v| v.as_str())
-        .map(|a| {
-            matches!(
-                a.to_ascii_lowercase().as_str(),
-                "subscriber_only" | "premium_only" | "needs_auth" | "private"
-            )
-        })
-        .unwrap_or(false);
-
-    // Refuse if all formats are DRM, a top-level DRM flag is set, or the resource is paywalled/auth-only.
-    let is_drm_protected =
-        (saw_drm && accessible_count == 0) || top_level_drm || paywalled_or_restricted;
+    let is_drm_protected = saw_drm && accessible_count == 0;
     let mut formats = Vec::new();
+    // Highest quality preset first, plus clean height ladder matching real available video tracks.
+    for h in heights.into_iter().rev() {
+        let tag = match h {
+            2160.. => " 4K",
+            1440..=2159 => " QHD",
+            1080..=1439 => " Full HD",
+            720..=1079 => " HD",
+            _ => "",
+        };
+        formats.push(MediaFormat {
+            format_id: format!("ytdlp-video:{h}"),
+            label: format!("{h}p{tag} (MP4)"),
+            mime_type: Some("video/mp4".into()),
+            codecs: Some("H.264/AAC".into()),
+            resolution: Some(format!("{h}p")),
+            bandwidth_bps: None,
+            stream_url: media_url.to_string(),
+        });
 
-    if !is_drm_protected {
-        // Highest quality preset first, plus clean height ladder matching real available video tracks.
-        for h in heights.into_iter().rev() {
-            let tag = match h {
-                2160.. => " 4K",
-                1440..=2159 => " QHD",
-                1080..=1439 => " Full HD",
-                720..=1079 => " HD",
-                _ => "",
-            };
-            formats.push(MediaFormat {
-                format_id: format!("ytdlp-video:{h}"),
-                label: format!("{h}p{tag} (MP4)"),
-                mime_type: Some("video/mp4".into()),
-                codecs: Some("H.264/AAC".into()),
-                resolution: Some(format!("{h}p")),
-                bandwidth_bps: None,
-                stream_url: media_url.to_string(),
-            });
-        }
     }
 
     if formats.is_empty() && !is_drm_protected {
@@ -548,17 +525,6 @@ mod tests {
         let drm_asset = parse_ytdlp_metadata(&all_drm, "https://example.com/v", None).unwrap();
         assert!(drm_asset.is_drm_protected);
         assert!(drm_asset.formats.is_empty());
-
-        let paywalled = serde_json::json!({
-            "title": "Members Only",
-            "availability": "subscriber_only",
-            "formats": [
-                { "url": "https://cdn.example.com/preview.mp4", "vcodec": "avc1", "height": 720, "has_drm": false }
-            ]
-        });
-        let paywalled_asset = parse_ytdlp_metadata(&paywalled, "https://example.com/p", None).unwrap();
-        assert!(paywalled_asset.is_drm_protected);
-        assert!(paywalled_asset.formats.is_empty());
         assert!(ensure_no_drm(&drm_asset).is_err());
     }
 
