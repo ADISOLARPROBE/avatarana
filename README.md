@@ -33,6 +33,58 @@
 
 ---
 
+## Installation Guide
+
+### Windows (10 / 11, x64)
+1. Download **`Avatarana-0.1.0-windows-x64-installer.zip`** from the [Releases](https://github.com/ADISOLARPROBE/avatarana/releases) page.
+2. Right-click the ZIP → **Extract All…** to a permanent folder (for example, `C:\Apps\Avatarana`).
+3. Connect your browsers (Chrome, Brave, Edge, Opera GX, Firefox) by running in PowerShell inside that folder:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\packaging\windows\register-native-host.ps1
+   ```
+   *(You can also run this anytime inside Avatarana under **Settings → Browser Integration**.)*
+4. Double-click **`avatarana-desktop.exe`** to launch Avatarana.
+   - If Windows SmartScreen warns about an unsigned app, click **More info → Run anyway**.
+
+### macOS (12.0 Monterey or newer)
+1. Download **`Avatarana-0.1.0-macos-arm64.zip`** (or `x86_64`) from the [Releases](https://github.com/ADISOLARPROBE/avatarana/releases) page.
+2. Double-click the ZIP to extract it, then drag **`Avatarana.app`** into your **Applications** folder.
+3. Because the open-source build is not yet Apple-notarized, allow it once on first launch:
+   - **Right-click (or Control-click) `Avatarana.app` → Open → Open**
+   - *Or run in Terminal:*
+     ```bash
+     xattr -cr /Applications/Avatarana.app
+     ```
+4. Register the browser Native Messaging Host from the extracted folder:
+   ```bash
+   chmod +x ./register-native-host.sh
+   ./register-native-host.sh
+   ```
+5. Launch **Avatarana** from Applications or Spotlight.
+
+### Linux (x64)
+1. Download **`avatarana-ubuntu-latest`** from the [Releases](https://github.com/ADISOLARPROBE/avatarana/releases) page and extract it.
+2. Make the binaries executable:
+   ```bash
+   chmod +x avatarana-desktop avatarana-native-host avatarana
+   ```
+3. Ensure WebKitGTK runtime libraries are installed (Ubuntu / Debian):
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1
+   ```
+4. Run the desktop app:
+   ```bash
+   ./avatarana-desktop
+   ```
+
+### Uninstalling
+- **Windows:** Run `.\packaging\windows\unregister-native-host.ps1`, then delete the extracted folder.
+- **macOS:** Run `./unregister-native-host.sh`, then move `Avatarana.app` to Trash.
+- **Linux:** Delete the extracted binaries. *(Your downloaded files are never deleted.)*
+
+---
+
 ## Why Avatarana?
 
 Traditional download managers like IDM are closed-source, Windows-only, and dated in design. **Avatarana** combines the speed and power features users expect from a desktop download manager with a **clean dark obsidian + white UI**, a **memory-safe Rust engine**, **cross-platform packaging (Windows & macOS)**, and **full open-source transparency**.
@@ -139,27 +191,6 @@ avatarana/
 │   └── macos/             # .app packager, Native Host shell scripts
 └── .github/workflows/     # Automated CI / macOS build workflow
 ```
-
----
-
-## Installation & Setup
-
-### Windows
-1. Download or build `Avatarana-0.1.0-windows-x64-installer.zip` (or build from source below).
-2. Run the Native Messaging registration script for Chrome, Brave, Edge, Firefox, and Opera GX:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\packaging\windows\register-native-host.ps1
-   ```
-3. Launch `avatarana-desktop.exe`.
-
-### macOS
-Build on a Mac (or download the artifact from **GitHub Actions → Build Avatarana (macOS)**):
-```bash
-chmod +x packaging/macos/*.sh
-./packaging/macos/build-macos-package.sh 0.1.0
-./packaging/macos/register-native-host.sh
-```
-> Minimum macOS version: `12.0` (Monterey or newer).
 
 ---
 
