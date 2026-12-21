@@ -39,49 +39,55 @@
 Pick your operating system below — no extra dependencies required on Windows or macOS.
 
 ### Windows (10 / 11, x64)
-1. Download **`Avatarana-0.1.0-windows-x64-installer.zip`** from [Releases](https://github.com/ADISOLARPROBE/avatarana/releases).
-2. Right-click the ZIP → **Extract All…** to a permanent folder (e.g., `C:\Apps\Avatarana`).
-3. Register the browser bridge (Chrome, Brave, Edge, Opera GX, Firefox):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\packaging\windows\register-native-host.ps1
-   ```
-   *(You can also run this anytime in **Settings → Browser Integration**.)*
-4. Double-click **`avatarana-desktop.exe`** to launch.
+**Option A — One-Click Installer (Recommended):**
+1. Download **`Avatarana_0.1.0_x64-setup.exe`** from [Releases](https://github.com/ADISOLARPROBE/avatarana/releases).
+2. Double-click it — it automatically installs Avatarana, creates shortcuts, and registers the browser bridge for **Chrome, Brave, Edge, Opera GX, and Firefox**.
    > If SmartScreen warns about an unsigned app, click **More info → Run anyway**.
 
+**Option B — Portable ZIP:**
+1. Download and extract **`Avatarana-0.1.0-windows-x64-installer.zip`**.
+2. Run `powershell -ExecutionPolicy Bypass -File .\packaging\windows\register-native-host.ps1` (or click **Repair** inside **Settings → Browser Integration**).
+3. Launch **`avatarana-desktop.exe`**.
+
 ### macOS (12.0 Monterey or newer)
-1. Download **`Avatarana-0.1.0-macos-arm64.zip`** (or `x86_64`) from [Releases](https://github.com/ADISOLARPROBE/avatarana/releases).
-2. Extract the ZIP and drag **`Avatarana.app`** into **Applications**.
-3. First launch only (unsigned open-source build):
-   - **Right-click `Avatarana.app` → Open → Open**, *or* run:
-     ```bash
-     xattr -cr /Applications/Avatarana.app
-     ```
-4. Register the browser bridge from the extracted folder:
+1. Download **`Avatarana_0.1.0_*.dmg`** (or **`Avatarana-0.1.0-macos-arm64.zip`**) from [Releases](https://github.com/ADISOLARPROBE/avatarana/releases).
+2. Drag **`Avatarana.app`** into **Applications**.
+3. First launch only (unsigned open-source build — fixes *"is damaged"* / Gatekeeper warning):
    ```bash
-   chmod +x ./register-native-host.sh
-   ./register-native-host.sh
+   xattr -cr /Applications/Avatarana.app
    ```
+   *(Or right-click `Avatarana.app` → **Open → Open**.)*
+4. Connect your browsers by running `./register-native-host.sh` from the extracted bundle (or **Settings → Browser Integration → Repair**).
+   > If macOS shows `Operation not permitted` for a browser folder, enable **System Settings → Privacy & Security → Full Disk Access → Terminal**, restart Terminal, and re-run the script.
 5. Launch **Avatarana** from Applications or Spotlight.
 
-### Linux (x64)
-1. Download and extract **`avatarana-ubuntu-latest`** from [Releases](https://github.com/ADISOLARPROBE/avatarana/releases).
-2. Make binaries executable and install runtime libs (Ubuntu / Debian):
-   ```bash
-   chmod +x avatarana-desktop avatarana-native-host avatarana
-   sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1
-   ```
-3. Run:
-   ```bash
-   ./avatarana-desktop
-   ```
+### Linux — Debian / Ubuntu / AppImage (x64)
+- **AppImage (any distro):**
+  ```bash
+  chmod +x Avatarana_*.AppImage
+  ./Avatarana_*.AppImage
+  ```
+- **Debian / Ubuntu (`.deb`):**
+  ```bash
+  sudo dpkg -i Avatarana_0.1.0_amd64.deb
+  ```
+- **Raw binaries:** Make them executable (`chmod +x avatarana-desktop avatarana-native-host avatarana`), ensure runtime libs are installed (`sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1`), and run `./avatarana-desktop`.
+
+### Arch Linux (Manjaro / EndeavourOS / CachyOS)
+- **Option A — AppImage:** Download the `.AppImage`, run `chmod +x Avatarana_*.AppImage && ./Avatarana_*.AppImage`.
+- **Option B — Native `pacman` package (`PKGBUILD`):**
+  ```bash
+  curl -LO https://raw.githubusercontent.com/ADISOLARPROBE/avatarana/master/packaging/arch/PKGBUILD
+  makepkg -si
+  ```
+  Installs `avatarana-desktop`, `avatarana-native-host`, `avatarana`, `avatarana-remote-server`, desktop launcher, and `browser-extensions/` under `/usr/share/avatarana/`.
 
 <details>
 <summary><b>How to Uninstall</b></summary>
 
-- **Windows:** Run `.\packaging\windows\unregister-native-host.ps1`, then delete the extracted folder.
+- **Windows:** Remove **Avatarana** from **Settings → Apps** (automatically unregisters browser bridge). For portable ZIP, run `.\packaging\windows\unregister-native-host.ps1` and delete the folder.
 - **macOS:** Run `./unregister-native-host.sh`, then move `Avatarana.app` to Trash.
-- **Linux:** Delete the extracted binaries.
+- **Linux (`.deb`):** `sudo apt remove avatarana`. **Arch (`PKGBUILD`):** `sudo pacman -R avatarana`. **AppImage:** Delete the file.
 
 *(Your downloaded files are never deleted.)*
 </details>
@@ -202,8 +208,9 @@ avatarana/
 ├── migrations/             # SQLite schema migrations
 ├── packaging/
 │   ├── windows/            # PowerShell packager, NSIS hooks, Native Host scripts
-│   └── macos/              # .app packager, Native Host shell scripts
-└── .github/workflows/      # CI + Windows / macOS / Linux release workflows
+│   ├── macos/              # .app packager, ad-hoc signing, icon & Native Host scripts
+│   └── arch/               # Arch Linux PKGBUILD
+└── .github/workflows/      # CI + Windows (setup.exe) / macOS (.dmg) / Linux (.deb/.AppImage)
 ```
 </details>
 
