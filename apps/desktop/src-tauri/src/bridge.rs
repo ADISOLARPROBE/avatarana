@@ -139,14 +139,22 @@ async fn handle_native_post(
 
     let resp = state.app.dispatch_native_request(req).await;
     if wants_mini && resp.ok {
-        if let (Some(handle), Some(dl_id)) = (
-            state.desktop_handle.as_ref(),
-            resp.result
-                .as_ref()
-                .and_then(|r| r.get("downloadId"))
-                .and_then(|v| v.as_str()),
-        ) {
-            let _ = crate::open_or_focus_mini_window(handle, dl_id);
+        let show_mini = state
+            .app
+            .get_settings()
+            .await
+            .map(|s| s.show_mini_window)
+            .unwrap_or(true);
+        if show_mini {
+            if let (Some(handle), Some(dl_id)) = (
+                state.desktop_handle.as_ref(),
+                resp.result
+                    .as_ref()
+                    .and_then(|r| r.get("downloadId"))
+                    .and_then(|v| v.as_str()),
+            ) {
+                let _ = crate::open_or_focus_mini_window(handle, dl_id);
+            }
         }
     }
     Ok(Json(resp))

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 
 EXT_ID="${1:-ahibigeaehglcmkelnhbafchppenbahp}"
 FIREFOX_EXT_ID="${2:-extension@avatarana.org}"
@@ -16,7 +16,7 @@ if [[ ! -f "$HOST_BIN" ]]; then
   fi
 fi
 
-chmod +x "$HOST_BIN"
+chmod +x "$HOST_BIN" 2>/dev/null || true
 
 CHROMIUM_JSON=$(cat <<EOF
 {
@@ -44,18 +44,35 @@ FIREFOX_JSON=$(cat <<EOF
 EOF
 )
 
-for DIR in \
-  "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts" \
-  "$HOME/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts" \
-  "$HOME/Library/Application Support/Microsoft Edge/NativeMessagingHosts" \
-  "$HOME/Library/Application Support/com.operasoftware.OperaGX/NativeMessagingHosts" \
-  "$HOME/Library/Application Support/Chromium/NativeMessagingHosts"; do
-  mkdir -p "$DIR"
-  printf '%s\n' "$CHROMIUM_JSON" > "$DIR/org.avatarana.host.json"
-done
+REGISTERED=0
+SKIPPED=0
 
-FF_DIR="$HOME/Library/Application Support/Mozilla/NativeMessagingHosts"
-mkdir -p "$FF_DIR"
-printf '%s\n' "$FIREFOX_JSON" > "$FF_DIR/org.avatarana.host.firefox.json"
+register_target() {
+  local LABEL="$1"
+  local DIR="$2"
+  local FILE="$3"
+  local CONTENT="$4"
 
-echo "Registered Avatarana Native Messaging Host for Chrome, Brave, Edge, Opera GX, Chromium, and Firefox."
+  if mkdir -p "$DIR" 2>/dev/null && printf '%s\n' "$CONTENT" > "$DIR/$FILE" 2>/dev/null; then
+    echo "  [OK] $LABEL -> $DIR/$FILE"
+    REGISTERED=$((REGISTERED + 1))
+  else
+    echo "  [SKIPPED] $LABEL (no permission or not accessible: $DIR)"
+    SKIPPED=$((SKIPPED + 1))
+  fi
+}
+
+echo "Registering Avatarana Native Messaging Host..."
+register_target "Google Chrome" "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts" "org.avatarana.host.json" "$CHROMIUM_JSON"
+register_target "Brave" "$HOME/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts" "org.avatarana.host.json" "$CHROMIUM_JSON"
+register_target "Microsoft Edge" "$HOME/Library/Application Support/Microsoft Edge/NativeMessagingHosts" "org.avatarana.host.json" "$CHROMIUM_JSON"
+register_target "Opera GX" "$HOME/Library/Application Support/com.operasoftware.OperaGX/NativeMessagingHosts" "org.avatarana.host.json" "$CHROMIUM_JSON"
+register_target "Chromium" "$HOME/Library/Application Support/Chromium/NativeMessagingHosts" "org.avatarana.host.json" "$CHROMIUM_JSON"
+register_target "Mozilla Firefox" "$HOME/Library/Application Support/Mozilla/NativeMessagingHosts" "org.avatarana.host.firefox.json" "$FIREFOX_JSON"
+
+echo "Done: registered $REGISTERED browser(s), skipped $SKIPPED."
+if [[ "$SKIPPED" -gt 0 ]]; then
+  echo ""
+  echo "Tip: If macOS blocked a browser folder with 'Operation not permitted', grant Full Disk Access to Terminal:"
+  echo "  System Settings -> Privacy & Security -> Full Disk Access -> enable Terminal, then restart Terminal and re-run this script."
+fi

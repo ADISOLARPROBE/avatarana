@@ -791,6 +791,8 @@ pub struct AppSettings {
     pub disk_buffer_bytes: u64,
     #[serde(default)]
     pub performance_profile: PerformanceProfile,
+    #[serde(default = "default_true")]
+    pub show_mini_window: bool,
 }
 
 impl Default for AppSettings {
@@ -808,6 +810,7 @@ impl Default for AppSettings {
             max_global_connections: 64,
             disk_buffer_bytes: 512 * 1024,
             performance_profile: PerformanceProfile::Balanced,
+            show_mini_window: true,
         }
     }
 }
@@ -853,6 +856,7 @@ pub struct UpdateSettingsRequest {
     pub max_global_connections: Option<u32>,
     pub disk_buffer_bytes: Option<u64>,
     pub performance_profile: Option<PerformanceProfile>,
+    pub show_mini_window: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

@@ -122,6 +122,9 @@ export function SettingsView({
   );
   const [performanceProfile, setPerformanceProfile] =
     useState<PerformanceProfile>(settings.performanceProfile ?? "balanced");
+  const [showMiniWindow, setShowMiniWindow] = useState(
+    settings.showMiniWindow ?? true
+  );
 
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -174,6 +177,7 @@ export function SettingsView({
     setMinSegmentKb(Math.round((settings.minSegmentSizeBytes ?? 512 * 1024) / 1024));
     setDiskBufferKb(Math.round((settings.diskBufferBytes ?? 512 * 1024) / 1024));
     setPerformanceProfile(settings.performanceProfile ?? "balanced");
+    setShowMiniWindow(settings.showMiniWindow ?? true);
   }, [settings]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -195,6 +199,7 @@ export function SettingsView({
         maxGlobalConnections: Math.min(128, Math.max(4, maxGlobalConnections)),
         diskBufferBytes: Math.min(4096, Math.max(64, diskBufferKb)) * 1024,
         performanceProfile,
+        showMiniWindow,
       });
       setStatusMsg("Preferences saved.");
     } catch (err: unknown) {
@@ -303,6 +308,7 @@ export function SettingsView({
         maxGlobalConnections: 64,
         diskBufferBytes: 512 * 1024,
         performanceProfile: "balanced",
+        showMiniWindow: true,
       });
       setConfirmReset(false);
       setStatusMsg("Restored default settings.");
@@ -415,6 +421,33 @@ export function SettingsView({
                   type="checkbox"
                   checked={clipboardMonitor}
                   onChange={(e) => onToggleClipboard(e.target.checked)}
+                  className="h-4 w-4 accent-white"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+                <div>
+                  <div className="font-medium text-zinc-100">
+                    Show mini download popup window automatically
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    Pop up the compact multi-stream window when a download starts or completes (can also be re-enabled here anytime)
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={showMiniWindow}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setShowMiniWindow(next);
+                    void onSave({ showMiniWindow: next }).then(() =>
+                      setStatusMsg(
+                        next
+                          ? "Mini download popup window enabled."
+                          : "Mini download popup window turned off."
+                      )
+                    );
+                  }}
                   className="h-4 w-4 accent-white"
                 />
               </label>

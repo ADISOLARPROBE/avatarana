@@ -299,6 +299,7 @@ export interface AppSettings {
   maxGlobalConnections: number;
   diskBufferBytes: number;
   performanceProfile: PerformanceProfile;
+  showMiniWindow: boolean;
 }
 
 export interface ApplicationStatus {
@@ -349,6 +350,7 @@ export interface UpdateSettingsRequest {
   maxGlobalConnections?: number;
   diskBufferBytes?: number;
   performanceProfile?: PerformanceProfile;
+  showMiniWindow?: boolean;
 }
 
 export interface ZipEntryInfo {

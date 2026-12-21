@@ -187,7 +187,12 @@ impl Database {
         patch: UpdateSettingsRequest,
     ) -> Result<AppSettings, DomainError> {
         let mut current = self.get_settings().await?;
+        let old_output_dir = current.default_output_dir.clone();
+        let mut dir_changed_to: Option<String> = None;
         if let Some(dir) = patch.default_output_dir {
+            if dir != old_output_dir && !dir.trim().is_empty() {
+                dir_changed_to = Some(dir.clone());
+            }
             current.default_output_dir = dir;
         }
         if let Some(v) = patch.max_concurrent_downloads {
@@ -223,6 +228,9 @@ impl Database {
         if let Some(v) = patch.performance_profile {
             current.performance_profile = v;
         }
+        if let Some(v) = patch.show_mini_window {
+            current.show_mini_window = v;
+        }
 
         let json = serde_json::to_string(&current).map_err(ser_err)?;
         let now = Utc::now().to_rfc3339();
@@ -235,6 +243,34 @@ impl Database {
         .execute(&self.pool)
         .await
         .map_err(db_err)?;
+
+        // Update category subdirectories that still live under the previous default folder.
+        if let Some(new_base_str) = dir_changed_to {
+            if !old_output_dir.trim().is_empty() {
+                let old_base = Path::new(&old_output_dir);
+                let new_base = Path::new(&new_base_str);
+                if let Ok(cats) = self.list_categories().await {
+                    for cat in cats {
+                        let cat_path = Path::new(&cat.default_dir);
+                        if let Ok(rel) = cat_path.strip_prefix(old_base) {
+                            let updated_dir = if rel.as_os_str().is_empty() {
+                                new_base.to_path_buf()
+                            } else {
+                                new_base.join(rel)
+                            };
+                            let updated_str = updated_dir.to_string_lossy().to_string();
+                            let _ = sqlx::query(
+                                "UPDATE categories SET default_dir = ? WHERE id = ?",
+                            )
+                            .bind(&updated_str)
+                            .bind(&cat.id)
+                            .execute(&self.pool)
+                            .await;
+                        }
+                    }
+                }
+            }
+        }
         Ok(current)
     }
 

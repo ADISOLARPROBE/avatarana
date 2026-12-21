@@ -60,6 +60,7 @@ export function MiniDownloadWindow({
   );
   const [autoOpenFolder, setAutoOpenFolder] = useState(false);
   const [autoCloseDone, setAutoCloseDone] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -788,14 +789,29 @@ export function MiniDownloadWindow({
                   )}
 
                   {download?.status === "completed" && (
-                    <button
-                      type="button"
-                      onClick={() => void api.closeMiniWindow()}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/[0.12] bg-[#18181F] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:text-white"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                      Done
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-400 transition hover:text-zinc-200">
+                        <input
+                          type="checkbox"
+                          checked={dontShowAgain}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setDontShowAgain(checked);
+                            void api.updateSettings({ showMiniWindow: !checked });
+                          }}
+                          className="h-3.5 w-3.5 accent-white"
+                        />
+                        <span>Don&apos;t show again</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void api.closeMiniWindow()}
+                        className="inline-flex items-center gap-1 rounded-full border border-white/[0.12] bg-[#18181F] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:text-white"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                        Done
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
