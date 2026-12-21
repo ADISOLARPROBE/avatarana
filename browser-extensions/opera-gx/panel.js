@@ -32,13 +32,8 @@ chrome.storage.local.get(
     if (promptToggle) {
       promptToggle.checked = promptOnDownload !== false;
     }
-    if (promptToggle) {
-  promptToggle.addEventListener("change", () => {
-    chrome.storage.local.set({ promptOnDownload: promptToggle.checked });
-  });
-}
 
-if (autoDetectToggle) {
+    if (autoDetectToggle) {
       autoDetectToggle.checked = autoDetectMedia !== false;
     }
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -88,16 +83,30 @@ if (siteToggle) {
 }
 
 function refreshStatus() {
+  let settled = false;
+  const fallbackTimer = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    dot.classList.remove("connected");
+    dot.classList.add("disconnected");
+    statusText.textContent = "Offline";
+  }, 4000);
+
   chrome.runtime.sendMessage({ kind: "ping" }, (resp) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(fallbackTimer);
     dot.classList.remove("connected", "disconnected");
-    if (resp?.ok) {
+    const lastErr = chrome.runtime.lastError?.message;
+    if (!lastErr && resp?.ok) {
       dot.classList.add("connected");
       statusText.textContent = `Connected · ${resp.result.activeDownloads} active`;
     } else {
       dot.classList.add("disconnected");
       statusText.textContent = "Host not registered";
-      if (resp?.error) {
-        feedback.textContent = `${resp.error} (ID: ${chrome.runtime.id})`;
+      const errMsg = lastErr || resp?.error;
+      if (errMsg && feedback) {
+        feedback.textContent = `${errMsg} (ID: ${chrome.runtime.id})`;
       }
     }
   });
@@ -259,17 +268,21 @@ form.addEventListener("submit", (e) => {
   });
 });
 
-clearMediaBtn.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ kind: "clear_tab_media" }, () => {
-    refreshTabMedia();
+if (clearMediaBtn) {
+  clearMediaBtn.addEventListener("click", () => {
+    chrome.runtime.sendMessage({ kind: "clear_tab_media" }, () => {
+      refreshTabMedia();
+    });
   });
-});
+}
 
-refreshBtn.addEventListener("click", () => {
-  refreshStatus();
-  refreshTabMedia();
-  refreshRecent();
-});
+if (refreshBtn) {
+  refreshBtn.addEventListener("click", () => {
+    refreshStatus();
+    refreshTabMedia();
+    refreshRecent();
+  });
+}
 
 refreshStatus();
 refreshTabMedia();

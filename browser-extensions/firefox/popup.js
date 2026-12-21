@@ -66,8 +66,20 @@ siteToggle.addEventListener("change", () => {
   });
 });
 
+let pingSettled = false;
+const pingTimeout = setTimeout(() => {
+  if (pingSettled) return;
+  pingSettled = true;
+  dot.classList.add("disconnected");
+  statusText.textContent = "Offline";
+}, 4000);
+
 chrome.runtime.sendMessage({ kind: "ping" }, (resp) => {
-  if (resp?.ok) {
+  if (pingSettled) return;
+  pingSettled = true;
+  clearTimeout(pingTimeout);
+  const lastErr = chrome.runtime.lastError?.message;
+  if (!lastErr && resp?.ok) {
     dot.classList.add("connected");
     statusText.textContent =
       resp.result.activeDownloads > 0
@@ -76,6 +88,7 @@ chrome.runtime.sendMessage({ kind: "ping" }, (resp) => {
   } else {
     dot.classList.add("disconnected");
     statusText.textContent = "Offline";
+    if (lastErr) setFeedback(lastErr);
   }
 });
 
