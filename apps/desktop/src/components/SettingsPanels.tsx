@@ -1,9 +1,11 @@
 import { useState } from "react";
 import {
   Bell,
+  Clock,
   Database,
   FolderOpen,
   Gauge,
+  Globe,
   KeyRound,
   Magnet,
   Network,
@@ -1054,5 +1056,321 @@ export function MaintenancePanel({
         </label>
       </div>
     </div>
+  );
+}
+
+export function BrowserInterceptionPanel({
+  settings,
+  onSave,
+  onStatus,
+  onError,
+}: ExtraPanelProps) {
+  const [bridgeEnabled, setBridgeEnabled] = useState(
+    settings.browserBridgeEnabled ?? true
+  );
+  const [autoIntercept, setAutoIntercept] = useState(
+    settings.autoInterceptDownloads ?? true
+  );
+  const [extensions, setExtensions] = useState(
+    settings.interceptExtensions ??
+      "zip,7z,rar,tar,gz,exe,msi,dmg,pkg,deb,AppImage,iso,pdf,doc,docx,xls,xlsx,ppt,pptx,mp4,mkv,webm,mov,mp3,flac,m4a,wav,apk"
+  );
+  const [minSizeKb, setMinSizeKb] = useState(settings.interceptMinSizeKb ?? 0);
+  const [allowlist, setAllowlist] = useState(settings.domainAllowlist ?? "");
+  const [blocklist, setBlocklist] = useState(settings.domainBlocklist ?? "");
+  const [modifierBypass, setModifierBypass] = useState(
+    settings.modifierKeyBypass ?? true
+  );
+  const [nativeFallback, setNativeFallback] = useState(
+    settings.browserNativeFallback ?? true
+  );
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        browserBridgeEnabled: bridgeEnabled,
+        autoInterceptDownloads: autoIntercept,
+        interceptExtensions: extensions.trim(),
+        interceptMinSizeKb: Math.max(0, minSizeKb),
+        domainAllowlist: allowlist.trim(),
+        domainBlocklist: blocklist.trim(),
+        modifierKeyBypass: modifierBypass,
+        browserNativeFallback: nativeFallback,
+      });
+      onStatus("Browser interception rules saved.");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090C] text-white">
+          <Globe className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <h3 className="text-sm font-semibold text-white">
+            Interception Rules
+          </h3>
+          <p className="text-[11px] text-zinc-400">
+            Control which browser downloads Avatarana captures automatically.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <SettingToggleRow
+          title="Enable extension bridge"
+          desc="Allow connected browser extensions to communicate with Avatarana"
+          checked={bridgeEnabled}
+          onChange={setBridgeEnabled}
+        />
+        <SettingToggleRow
+          title="Automatic file interception"
+          desc="Intercept matching file downloads initiated in connected browsers"
+          checked={autoIntercept}
+          onChange={setAutoIntercept}
+        />
+        <SettingToggleRow
+          title="Modifier-key bypass"
+          desc="Hold Alt/Option while clicking a link to keep the download inside the browser"
+          checked={modifierBypass}
+          onChange={setModifierBypass}
+        />
+        <SettingToggleRow
+          title="Native browser download fallback"
+          desc="Let the browser handle a download if Avatarana is closed or rejects the URL"
+          checked={nativeFallback}
+          onChange={setNativeFallback}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-zinc-300 sm:col-span-2">
+          <span>Captured File Extensions (comma-separated)</span>
+          <input
+            type="text"
+            value={extensions}
+            onChange={(e) => setExtensions(e.target.value)}
+            className="av-input h-9 w-full px-3 font-mono text-[11px]"
+          />
+        </label>
+
+        <label className="space-y-1 text-zinc-300">
+          <span>Minimum File Size Threshold (KB, 0 = all sizes)</span>
+          <input
+            type="number"
+            min={0}
+            value={minSizeKb}
+            onChange={(e) => setMinSizeKb(Number(e.target.value) || 0)}
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+
+        <div className="hidden sm:block" />
+
+        <label className="space-y-1 text-zinc-300">
+          <span>Domain Allowlist (comma-separated, optional)</span>
+          <input
+            type="text"
+            value={allowlist}
+            onChange={(e) => setAllowlist(e.target.value)}
+            placeholder="e.g. github.com, huggingface.co"
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+
+        <label className="space-y-1 text-zinc-300">
+          <span>Domain Blocklist (comma-separated, optional)</span>
+          <input
+            type="text"
+            value={blocklist}
+            onChange={(e) => setBlocklist(e.target.value)}
+            placeholder="e.g. intranet.local, example.org"
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="av-btn-primary h-9 px-4 text-xs"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Saving…" : "Save Interception Rules"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const WEEK_DAYS = [
+  { id: "mon", label: "Mon" },
+  { id: "tue", label: "Tue" },
+  { id: "wed", label: "Wed" },
+  { id: "thu", label: "Thu" },
+  { id: "fri", label: "Fri" },
+  { id: "sat", label: "Sat" },
+  { id: "sun", label: "Sun" },
+];
+
+export function NightModePanel({
+  settings,
+  onSave,
+  onStatus,
+  onError,
+}: ExtraPanelProps) {
+  const [enabled, setEnabled] = useState(settings.nightModeEnabled ?? false);
+  const [start, setStart] = useState(settings.nightModeStart || "01:00");
+  const [stop, setStop] = useState(settings.nightModeStop || "07:00");
+  const [speedKbps, setSpeedKbps] = useState(
+    Math.round((settings.nightModeSpeedBps ?? 0) / 1024)
+  );
+  const [days, setDays] = useState<string[]>(
+    settings.nightModeDays?.length
+      ? settings.nightModeDays
+      : WEEK_DAYS.map((d) => d.id)
+  );
+  const [autoResume, setAutoResume] = useState(
+    settings.autoResumeScheduledQueues ?? true
+  );
+  const [saving, setSaving] = useState(false);
+
+  const toggleDay = (dayId: string) => {
+    setDays((prev) =>
+      prev.includes(dayId) ? prev.filter((d) => d !== dayId) : [...prev, dayId]
+    );
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        nightModeEnabled: enabled,
+        nightModeStart: start,
+        nightModeStop: stop,
+        nightModeSpeedBps: Math.max(0, speedKbps) * 1024,
+        nightModeDays: days,
+        autoResumeScheduledQueues: autoResume,
+      });
+      onStatus("Night mode & schedule preferences saved.");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090C] text-white">
+          <Clock className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <h3 className="text-sm font-semibold text-white">
+            Night Download Mode &amp; Schedule
+          </h3>
+          <p className="text-[11px] text-zinc-400">
+            Configure overnight download windows, active days, and scheduled speed caps.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <SettingToggleRow
+          title="Enable Night Download Mode"
+          desc="Apply the scheduled window and speed limit on selected days"
+          checked={enabled}
+          onChange={setEnabled}
+        />
+        <SettingToggleRow
+          title="Automatically resume scheduled queues"
+          desc="Resume eligible queues when the scheduled window begins"
+          checked={autoResume}
+          onChange={setAutoResume}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <label className="space-y-1 text-zinc-300">
+          <span>Start Time</span>
+          <input
+            type="time"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+        <label className="space-y-1 text-zinc-300">
+          <span>Stop Time</span>
+          <input
+            type="time"
+            value={stop}
+            onChange={(e) => setStop(e.target.value)}
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+        <label className="space-y-1 text-zinc-300">
+          <span>Night Speed Limit (KB/s, 0 = unlimited)</span>
+          <input
+            type="number"
+            min={0}
+            value={speedKbps}
+            onChange={(e) => setSpeedKbps(Number(e.target.value) || 0)}
+            className="av-input h-9 w-full px-3"
+          />
+        </label>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-zinc-300">Active Days</span>
+        <div className="flex flex-wrap gap-1.5">
+          {WEEK_DAYS.map((day) => {
+            const active = days.includes(day.id);
+            return (
+              <button
+                key={day.id}
+                type="button"
+                onClick={() => toggleDay(day.id)}
+                className={`h-8 rounded-full border px-3 text-[11px] font-medium transition ${
+                  active
+                    ? "border-white bg-white text-[#09090B]"
+                    : "border-white/[0.12] bg-[#09090C] text-zinc-400 hover:border-white/30 hover:text-zinc-200"
+                }`}
+              >
+                {day.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="av-btn-primary h-9 px-4 text-xs"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Saving…" : "Save Schedule"}
+        </button>
+      </div>
+    </form>
   );
 }

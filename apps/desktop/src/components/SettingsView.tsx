@@ -43,10 +43,12 @@ import { IntegrationsView } from "./IntegrationsView";
 import {
   AuthHostersPanel,
   AutomationPanel,
+  BrowserInterceptionPanel,
   ConnectionSpeedPanel,
   FilesExtrasPanel,
   GeneralExtraToggles,
   MaintenancePanel,
+  NightModePanel,
   NotificationsPanel,
   ProxyNetworkPanel,
   TorrentsSettingsPanel,
@@ -1054,6 +1056,15 @@ export function SettingsView({
           </div>
         )}
 
+        {tab === "browsers" && (
+          <BrowserInterceptionPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
         {tab === "media" && (
           <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1178,6 +1189,15 @@ export function SettingsView({
               </button>
             </div>
           </form>
+        )}
+
+        {tab === "scheduler" && (
+          <NightModePanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
         )}
 
         {tab === "advanced" && (
