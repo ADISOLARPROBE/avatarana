@@ -526,17 +526,85 @@ async fn inspect_instagram_url(url: String) -> Result<Vec<InstagramMediaItem>, C
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
                 continue;
             };
+            // Pick the best direct downloadable media URL (avoid falling back to Instagram HTML webpage).
+            let mut resolved_url: Option<String> = None;
+            let mut resolved_ext: Option<String> = v
+                .get("ext")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string());
+            let mut resolved_w = v.get("width").and_then(|x| x.as_u64()).map(|n| n as u32);
+            let mut resolved_h = v.get("height").and_then(|x| x.as_u64()).map(|n| n as u32);
+
+            if let Some(formats) = v.get("formats").and_then(|x| x.as_array()) {
+                // 1) Prefer highest-resolution progressive MP4/video+audio HTTP format.
+                let mut best_prog: Option<(u64, String, Option<String>, Option<u32>, Option<u32>)> = None;
+                let mut best_any: Option<(u64, String, Option<String>, Option<u32>, Option<u32>)> = None;
+                for fmt in formats {
+                    let Some(fu) = fmt.get("url").and_then(|x| x.as_str()) else {
+                        continue;
+                    };
+                    if !fu.starts_with("http://") && !fu.starts_with("https://") {
+                        continue;
+                    }
+                    let proto = fmt.get("protocol").and_then(|x| x.as_str()).unwrap_or("");
+                    if proto.contains("m3u8") || proto.contains("dash") {
+                        continue;
+                    }
+                    let vc = fmt.get("vcodec").and_then(|x| x.as_str()).unwrap_or("none");
+                    let ac = fmt.get("acodec").and_then(|x| x.as_str()).unwrap_or("none");
+                    let fw = fmt.get("width").and_then(|x| x.as_u64()).unwrap_or(0);
+                    let fh = fmt.get("height").and_then(|x| x.as_u64()).unwrap_or(0);
+                    let score = fh * 10_000 + fw;
+                    let fext = fmt.get("ext").and_then(|x| x.as_str()).map(|s| s.to_string());
+                    let cand = (
+                        score,
+                        fu.to_string(),
+                        fext,
+                        (fw > 0).then_some(fw as u32),
+                        (fh > 0).then_some(fh as u32),
+                    );
+                    if vc != "none" && ac != "none" {
+                        if best_prog.as_ref().map(|b| score > b.0).unwrap_or(true) {
+                            best_prog = Some(cand.clone());
+                        }
+                    }
+                    if vc != "none" && best_any.as_ref().map(|b| score > b.0).unwrap_or(true) {
+                        best_any = Some(cand);
+                    }
+                }
+                if let Some((_, u, fe, fw, fh)) = best_prog.or(best_any) {
+                    resolved_url = Some(u);
+                    if fe.is_some() {
+                        resolved_ext = fe;
+                    }
+                    if fw.is_some() {
+                        resolved_w = fw;
+                    }
+                    if fh.is_some() {
+                        resolved_h = fh;
+                    }
+                }
+            }
+
+            if resolved_url.is_none() {
+                if let Some(top_url) = v.get("url").and_then(|x| x.as_str()) {
+                    if (top_url.starts_with("http://") || top_url.starts_with("https://"))
+                        && !top_url.contains("instagram.com/reel/")
+                        && !top_url.contains("instagram.com/p/")
+                    {
+                        resolved_url = Some(top_url.to_string());
+                    }
+                }
+            }
+
+            let Some(item_url) = resolved_url else {
+                continue;
+            };
             let vcodec = v.get("vcodec").and_then(|x| x.as_str()).unwrap_or("");
-            let ext = v.get("ext").and_then(|x| x.as_str()).map(|s| s.to_string());
+            let ext = resolved_ext;
             let ext_lower = ext.as_deref().unwrap_or("").to_ascii_lowercase();
             let is_image = vcodec == "none"
                 && matches!(ext_lower.as_str(), "jpg" | "jpeg" | "png" | "webp");
-            let item_url = v
-                .get("url")
-                .and_then(|x| x.as_str())
-                .or_else(|| v.get("webpage_url").and_then(|x| x.as_str()))
-                .unwrap_or(&trimmed)
-                .to_string();
             let id = v
                 .get("id")
                 .and_then(|x| x.as_str())
@@ -552,8 +620,8 @@ async fn inspect_instagram_url(url: String) -> Result<Vec<InstagramMediaItem>, C
                 .and_then(|x| x.as_str())
                 .map(|s| s.to_string());
             let duration_secs = v.get("duration").and_then(|x| x.as_f64());
-            let width = v.get("width").and_then(|x| x.as_u64()).map(|n| n as u32);
-            let height = v.get("height").and_then(|x| x.as_u64()).map(|n| n as u32);
+            let width = resolved_w;
+            let height = resolved_h;
             items.push(InstagramMediaItem {
                 index: i + 1,
                 id,
