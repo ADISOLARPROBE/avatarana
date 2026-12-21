@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../../../target/release/avatarana-native-host.exe": "avatarana-native-host.exe",
+      "../../../target/release/avatarana.exe": "avatarana.exe",
+      "../../../browser-extensions": "browser-extensions",
+      "../../../packaging/windows/org.avatarana.host.json.template": "packaging/windows/org.avatarana.host.json.template",
+      "../../../packaging/windows/register-native-host.ps1": "packaging/windows/register-native-host.ps1",
+      "../../../packaging/windows/unregister-native-host.ps1": "packaging/windows/unregister-native-host.ps1"
+    }
+  }
+}

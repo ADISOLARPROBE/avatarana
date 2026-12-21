@@ -34,14 +34,25 @@ jobs:
           pnpm run build
       - name: Build release binaries
         run: cargo build --release -p avatarana-desktop -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server
-      - name: Package Windows installer bundle
+      - name: Package Windows installer bundle & setup.exe
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           ./packaging/windows/build-windows-package.ps1 0.1.0
           New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
           Copy-Item target/release/bundle/windows/Avatarana-*-windows-x64-installer.zip dist-artifacts/
-          Copy-Item target/release/bundle/windows/SHA256SUMS.txt dist-artifacts/
+          Push-Location apps/desktop
+          npx --yes @tauri-apps/cli@2 build --bundles nsis --no-sign
+          Pop-Location
+          if (Test-Path target/release/bundle/nsis) {
+            Copy-Item target/release/bundle/nsis/*-setup.exe dist-artifacts/ -ErrorAction SilentlyContinue
+          }
+          Push-Location dist-artifacts
+          Get-ChildItem -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
+            $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Pop-Location
       - name: Package macOS bundle
         if: matrix.os == 'macos-latest'
         shell: bash
