@@ -11,6 +11,7 @@ interface CategoryFolderCardsProps {
 const PEEK_BADGES: Record<string, string[]> = {
   documents: ["PDF", "DOC"],
   archives: ["ZIP", "7Z"],
+  images: ["PNG", "JPG"],
   videos: ["MP4", "MKV"],
   music: ["MP3", "FLAC"],
   programs: ["EXE", "MSI"],
@@ -24,7 +25,7 @@ export function CategoryFolderCards({
   onSelectCategory,
 }: CategoryFolderCardsProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pb-1">
       {categories.map((cat) => {
         const items = downloads.filter((d) => d.categoryId === cat.id);
         const totalSize = items.reduce(
@@ -41,14 +42,14 @@ export function CategoryFolderCards({
             key={cat.id}
             type="button"
             onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-            className={`group flex flex-col items-center rounded-2xl border px-3 py-4 text-center transition ${
+            className={`group flex min-w-[132px] flex-1 flex-col items-center rounded-2xl border px-2.5 py-4 text-center transition ${
               isSelected
                 ? "border-white/35 bg-white/[0.06] shadow-[0_0_24px_rgba(255,255,255,0.06)]"
                 : "border-transparent bg-transparent hover:border-white/[0.08] hover:bg-white/[0.025]"
             }`}
           >
             {/* Sculpted matte SVG folder matching Image 1 */}
-            <div className="relative mb-3 flex h-[74px] w-[104px] items-center justify-center">
+            <div className="relative mb-3 flex h-[92px] w-[128px] items-center justify-center">
               <svg
                 viewBox="0 0 112 82"
                 className="h-full w-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
@@ -131,10 +132,10 @@ export function CategoryFolderCards({
               </svg>
             </div>
 
-            <span className="max-w-full truncate text-[12.5px] font-medium text-zinc-100">
+            <span className="max-w-full truncate text-[13.5px] font-medium text-zinc-100">
               {cat.name}
             </span>
-            <span className="mt-0.5 text-[11px] text-zinc-500">
+            <span className="mt-0.5 text-[11.5px] text-zinc-500">
               {items.length} {items.length === 1 ? "file" : "files"}
               {totalSize > 0 ? ` · ${formatBytes(totalSize)}` : ""}
             </span>
