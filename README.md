@@ -122,11 +122,14 @@ A clear side-by-side comparison grouped by category:
 | :--- | :---: | :---: |
 | Browser Extensions | ✅ Chrome, Brave, Edge, Opera GX, Firefox | ✅ Chrome, Edge, Firefox, etc. |
 | Media Grabber (HTTP / HLS / DASH) | ✅ + optional `yt-dlp` / `ffmpeg` | ✅ Video panel |
+| **YouTube Clip / Timestamp Download** | ✅ Start/End range + live extension capture | ❌ |
+| **Instagram Reels & Post Downloader** | ✅ Public Reels/videos, batch & desktop/extension | Limited |
+| **File Handling & Default Apps** | ✅ Per-category custom app & post-download action | Basic |
 | Website Crawler / Site Grabber | ✅ Depth/page limits + `robots.txt` | ✅ Site Grabber |
 | Batch URL Patterns | ✅ `[001..020]`, `[a..f]` | ✅ Wildcards |
 | **Hugging Face Model Downloader** | ✅ Repo browser, mirror & token support | ❌ |
 | **Remote ZIP Preview** | ✅ Peek contents before downloading | ❌ |
-| **BitTorrent / Magnet Support** | ✅ Built-in + sequential mode | ❌ |
+| **BitTorrent / Magnet Support** | ✅ Built-in + drag-and-drop `.torrent` + sequential | ❌ |
 | **CLI, HTTP API & MCP Server** | ✅ Built-in | ❌ |
 | **WASM Plugin Sandbox** | ✅ Sandboxed hooks (`wasmi`) | ❌ |
 | DRM / Paywall Bypass | ❌ Refused by design | ❌ |
@@ -155,8 +158,14 @@ Measured in `--release` mode via [`performance_benchmark.rs`](crates/avatarana-a
 - **Adaptive Engine:** Size-aware starting streams (`1–16`), live throughput scaling, diminishing-returns cap, `HTTP 429 Retry-After` backoff, and cached optimal concurrency per host.
 - **Zero-Merge Disk I/O:** Writes directly to final byte offsets using double-buffered `spawn_blocking` positional writes (`seek_write` on Windows / `write_all_at` on Unix) + 1 MiB buffered SHA-256 verification.
 - **Crash-Safe Resume:** SQLite segment tracking with `If-Range`, `ETag`, and `Last-Modified` validation before resuming.
-- **Instant Mini Window:** Native popup with live throughput graph, per-stream progress slices, speed limiter, and completion actions.
-- **Built-In Power Tools:** Hugging Face model browser, Media Grabber (no history saved), Website Crawler, Batch URL generator, Remote ZIP peek, BitTorrent (with sequential mode), Queues & Scheduler, CLI, MCP Server, and optional Remote HTTP API.
+- **Instant Mini Window:** Native popup with live throughput graph, per-stream progress slices, speed limiter, and completion actions (toggle visibility in **Settings → General**).
+- **YouTube Clip / Timestamp Download:** Select a start/end range (`MM:SS` or `HH:MM:SS`) in **Media Grabber** or directly inside the **browser extension floating panel** with one-click **Set Start (Now)** / **Set End (Now)** buttons and automatic `?t=` timestamp detection.
+- **Instagram Downloader:** Inspect and queue publicly accessible Instagram Reels and videos in single or batch mode, with thumbnail previews, carousel selection, and native destination folder selection (also detected automatically in the browser extension). *Private, login-gated, and DRM-protected posts are never bypassed.*
+- **Expanded Settings (14 Categories):** Obsidian/white toggle-switch UI covering General (including **Language**), Connection & Speed (Snail Mode, timeouts, User-Agent), Files & Folders, **File Handling** (per-category default apps & after-download actions), Browser Interception Rules, Proxy & Network, Media Capture, Instagram Downloader, Automation, Scheduler & Night Mode, Torrents, Notifications, and Advanced & Maintenance (SQLite integrity check, VACUUM, history cleanup, settings export/import, open logs folder).
+- **Native Browse & Folder Validation:** OS-native folder picker across all drives (C:, D:, E:, external drives), writability validation, and **Reset to Default** on the default folder, category folders (including **Images**), Instagram folder, and the **New Download** dialog.
+- **Responsive Category Folders:** Single-row sculpted matte folder cards (**Archives, Documents, Images, Music, Other, Programs, Videos**) that scale smoothly with zero wrapping.
+- **Built-In Power Tools:** Hugging Face model browser, Media Grabber (no history saved), Website Crawler, Batch URL generator, Remote ZIP peek, BitTorrent (drag-and-drop `.torrent` + sequential mode), Queues & Scheduler, CLI, MCP Server, and optional Remote HTTP API.
+- **Separate Release Workflows:** Dedicated GitHub Actions pipelines for [Windows](.github/workflows/windows.yml), [Linux](.github/workflows/linux.yml), and [macOS](.github/workflows/macos.yml).
 
 ---
 
