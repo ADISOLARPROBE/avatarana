@@ -776,6 +776,67 @@ fn default_disk_buffer_bytes() -> u64 {
     512 * 1024
 }
 
+fn default_retry_interval_secs() -> u32 {
+    5
+}
+
+fn default_connect_timeout_secs() -> u32 {
+    20
+}
+
+fn default_read_timeout_secs() -> u32 {
+    60
+}
+
+fn default_per_server_connections() -> u32 {
+    16
+}
+
+fn default_snail_mode_bps() -> u64 {
+    512 * 1024
+}
+
+fn default_disk_warning_mb() -> u64 {
+    1024
+}
+
+fn default_night_days() -> Vec<String> {
+    vec![
+        "mon".into(),
+        "tue".into(),
+        "wed".into(),
+        "thu".into(),
+        "fri".into(),
+        "sat".into(),
+        "sun".into(),
+    ]
+}
+
+fn default_max_peers() -> u32 {
+    50
+}
+
+fn default_log_level() -> String {
+    "info".into()
+}
+
+fn default_post_queue_action() -> String {
+    "none".into()
+}
+
+fn default_proxy_mode() -> String {
+    "system".into()
+}
+
+fn default_accent() -> String {
+    "white".into()
+}
+
+fn default_file_extensions() -> String {
+    "zip,7z,rar,tar,gz,exe,msi,dmg,pkg,deb,AppImage,iso,pdf,doc,docx,xls,xlsx,ppt,pptx,mp4,mkv,webm,mov,mp3,flac,m4a,wav,apk"
+        .into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -797,6 +858,144 @@ pub struct AppSettings {
     pub performance_profile: PerformanceProfile,
     #[serde(default = "default_true")]
     pub show_mini_window: bool,
+
+    // General
+    #[serde(default)]
+    pub start_minimized: bool,
+    #[serde(default = "default_true")]
+    pub close_to_tray: bool,
+    #[serde(default = "default_accent")]
+    pub theme_accent: String,
+    #[serde(default)]
+    pub portable_mode: bool,
+    #[serde(default = "default_true")]
+    pub remember_window_position: bool,
+    #[serde(default = "default_true")]
+    pub confirm_exit_when_active: bool,
+
+    // Connection & Speed
+    #[serde(default)]
+    pub snail_mode_enabled: bool,
+    #[serde(default = "default_snail_mode_bps")]
+    pub snail_mode_speed_bps: u64,
+    #[serde(default = "default_retry_interval_secs")]
+    pub retry_interval_secs: u32,
+    #[serde(default = "default_connect_timeout_secs")]
+    pub connect_timeout_secs: u32,
+    #[serde(default = "default_read_timeout_secs")]
+    pub read_timeout_secs: u32,
+    #[serde(default)]
+    pub custom_user_agent: String,
+    #[serde(default = "default_per_server_connections")]
+    pub per_server_max_connections: u32,
+    #[serde(default)]
+    pub prefer_ipv4: bool,
+
+    // Files & Folders
+    #[serde(default)]
+    pub temp_download_dir: String,
+    #[serde(default = "default_true")]
+    pub preallocate_files: bool,
+    #[serde(default)]
+    pub preserve_server_timestamps: bool,
+    #[serde(default)]
+    pub auto_cleanup_incomplete: bool,
+    #[serde(default)]
+    pub custom_naming_template: String,
+    #[serde(default = "default_disk_warning_mb")]
+    pub disk_space_warning_mb: u64,
+    #[serde(default = "default_true")]
+    pub auto_organize_by_category: bool,
+
+    // Browser Integration
+    #[serde(default = "default_true")]
+    pub browser_bridge_enabled: bool,
+    #[serde(default = "default_true")]
+    pub auto_intercept_downloads: bool,
+    #[serde(default = "default_file_extensions")]
+    pub intercept_extensions: String,
+    #[serde(default)]
+    pub intercept_min_size_kb: u64,
+    #[serde(default)]
+    pub domain_allowlist: String,
+    #[serde(default)]
+    pub domain_blocklist: String,
+    #[serde(default = "default_true")]
+    pub modifier_key_bypass: bool,
+    #[serde(default = "default_true")]
+    pub browser_native_fallback: bool,
+
+    // Proxy & Network
+    #[serde(default = "default_proxy_mode")]
+    pub proxy_mode: String,
+    #[serde(default)]
+    pub proxy_url: String,
+    #[serde(default)]
+    pub network_interface: String,
+    #[serde(default)]
+    pub dns_server: String,
+
+    // Automation
+    #[serde(default = "default_post_queue_action")]
+    pub post_queue_action: String,
+    #[serde(default)]
+    pub auto_extract_archives: bool,
+    #[serde(default)]
+    pub delete_archive_after_extract: bool,
+    #[serde(default = "default_true")]
+    pub auto_verify_checksum: bool,
+    #[serde(default)]
+    pub post_download_script: String,
+    #[serde(default)]
+    pub antivirus_command: String,
+
+    // Scheduler & Night Mode
+    #[serde(default)]
+    pub night_mode_enabled: bool,
+    #[serde(default)]
+    pub night_mode_start: String,
+    #[serde(default)]
+    pub night_mode_stop: String,
+    #[serde(default)]
+    pub night_mode_speed_bps: u64,
+    #[serde(default = "default_night_days")]
+    pub night_mode_days: Vec<String>,
+    #[serde(default = "default_true")]
+    pub auto_resume_scheduled_queues: bool,
+
+    // Torrents
+    #[serde(default)]
+    pub torrent_upload_limit_bps: u64,
+    #[serde(default)]
+    pub torrent_seed_ratio_limit: f32,
+    #[serde(default)]
+    pub torrent_seed_time_mins: u32,
+    #[serde(default = "default_max_peers")]
+    pub torrent_max_peers: u32,
+    #[serde(default)]
+    pub torrent_sequential_default: bool,
+
+    // Notifications
+    #[serde(default)]
+    pub notify_on_start: bool,
+    #[serde(default = "default_true")]
+    pub notify_on_complete: bool,
+    #[serde(default = "default_true")]
+    pub notify_on_failure: bool,
+    #[serde(default = "default_true")]
+    pub notify_on_queue_complete: bool,
+    #[serde(default = "default_true")]
+    pub notify_on_url_expiry: bool,
+    #[serde(default = "default_true")]
+    pub notify_on_disk_low: bool,
+    #[serde(default)]
+    pub silent_mode: bool,
+
+    // Advanced & Maintenance
+    #[serde(default)]
+    pub auto_cleanup_history_days: u32,
+    #[serde(default = "default_log_level")]
+    pub log_level: String,
 }
 
 impl Default for AppSettings {
@@ -815,6 +1014,75 @@ impl Default for AppSettings {
             disk_buffer_bytes: 512 * 1024,
             performance_profile: PerformanceProfile::Balanced,
             show_mini_window: true,
+
+            start_minimized: false,
+            close_to_tray: true,
+            theme_accent: default_accent(),
+            portable_mode: false,
+            remember_window_position: true,
+            confirm_exit_when_active: true,
+
+            snail_mode_enabled: false,
+            snail_mode_speed_bps: default_snail_mode_bps(),
+            retry_interval_secs: default_retry_interval_secs(),
+            connect_timeout_secs: default_connect_timeout_secs(),
+            read_timeout_secs: default_read_timeout_secs(),
+            custom_user_agent: String::new(),
+            per_server_max_connections: default_per_server_connections(),
+            prefer_ipv4: false,
+
+            temp_download_dir: String::new(),
+            preallocate_files: true,
+            preserve_server_timestamps: false,
+            auto_cleanup_incomplete: false,
+            custom_naming_template: String::new(),
+            disk_space_warning_mb: default_disk_warning_mb(),
+            auto_organize_by_category: true,
+
+            browser_bridge_enabled: true,
+            auto_intercept_downloads: true,
+            intercept_extensions: default_file_extensions(),
+            intercept_min_size_kb: 0,
+            domain_allowlist: String::new(),
+            domain_blocklist: String::new(),
+            modifier_key_bypass: true,
+            browser_native_fallback: true,
+
+            proxy_mode: default_proxy_mode(),
+            proxy_url: String::new(),
+            network_interface: String::new(),
+            dns_server: String::new(),
+
+            post_queue_action: default_post_queue_action(),
+            auto_extract_archives: false,
+            delete_archive_after_extract: false,
+            auto_verify_checksum: true,
+            post_download_script: String::new(),
+            antivirus_command: String::new(),
+
+            night_mode_enabled: false,
+            night_mode_start: "23:00".into(),
+            night_mode_stop: "07:00".into(),
+            night_mode_speed_bps: 0,
+            night_mode_days: default_night_days(),
+            auto_resume_scheduled_queues: true,
+
+            torrent_upload_limit_bps: 0,
+            torrent_seed_ratio_limit: 0.0,
+            torrent_seed_time_mins: 0,
+            torrent_max_peers: default_max_peers(),
+            torrent_sequential_default: false,
+
+            notify_on_start: false,
+            notify_on_complete: true,
+            notify_on_failure: true,
+            notify_on_queue_complete: true,
+            notify_on_url_expiry: true,
+            notify_on_disk_low: true,
+            silent_mode: false,
+
+            auto_cleanup_history_days: 0,
+            log_level: default_log_level(),
         }
     }
 }
@@ -861,6 +1129,75 @@ pub struct UpdateSettingsRequest {
     pub disk_buffer_bytes: Option<u64>,
     pub performance_profile: Option<PerformanceProfile>,
     pub show_mini_window: Option<bool>,
+
+    pub start_minimized: Option<bool>,
+    pub close_to_tray: Option<bool>,
+    pub theme_accent: Option<String>,
+    pub portable_mode: Option<bool>,
+    pub remember_window_position: Option<bool>,
+    pub confirm_exit_when_active: Option<bool>,
+
+    pub snail_mode_enabled: Option<bool>,
+    pub snail_mode_speed_bps: Option<u64>,
+    pub retry_interval_secs: Option<u32>,
+    pub connect_timeout_secs: Option<u32>,
+    pub read_timeout_secs: Option<u32>,
+    pub custom_user_agent: Option<String>,
+    pub per_server_max_connections: Option<u32>,
+    pub prefer_ipv4: Option<bool>,
+
+    pub temp_download_dir: Option<String>,
+    pub preallocate_files: Option<bool>,
+    pub preserve_server_timestamps: Option<bool>,
+    pub auto_cleanup_incomplete: Option<bool>,
+    pub custom_naming_template: Option<String>,
+    pub disk_space_warning_mb: Option<u64>,
+    pub auto_organize_by_category: Option<bool>,
+
+    pub browser_bridge_enabled: Option<bool>,
+    pub auto_intercept_downloads: Option<bool>,
+    pub intercept_extensions: Option<String>,
+    pub intercept_min_size_kb: Option<u64>,
+    pub domain_allowlist: Option<String>,
+    pub domain_blocklist: Option<String>,
+    pub modifier_key_bypass: Option<bool>,
+    pub browser_native_fallback: Option<bool>,
+
+    pub proxy_mode: Option<String>,
+    pub proxy_url: Option<String>,
+    pub network_interface: Option<String>,
+    pub dns_server: Option<String>,
+
+    pub post_queue_action: Option<String>,
+    pub auto_extract_archives: Option<bool>,
+    pub delete_archive_after_extract: Option<bool>,
+    pub auto_verify_checksum: Option<bool>,
+    pub post_download_script: Option<String>,
+    pub antivirus_command: Option<String>,
+
+    pub night_mode_enabled: Option<bool>,
+    pub night_mode_start: Option<String>,
+    pub night_mode_stop: Option<String>,
+    pub night_mode_speed_bps: Option<u64>,
+    pub night_mode_days: Option<Vec<String>>,
+    pub auto_resume_scheduled_queues: Option<bool>,
+
+    pub torrent_upload_limit_bps: Option<u64>,
+    pub torrent_seed_ratio_limit: Option<f32>,
+    pub torrent_seed_time_mins: Option<u32>,
+    pub torrent_max_peers: Option<u32>,
+    pub torrent_sequential_default: Option<bool>,
+
+    pub notify_on_start: Option<bool>,
+    pub notify_on_complete: Option<bool>,
+    pub notify_on_failure: Option<bool>,
+    pub notify_on_queue_complete: Option<bool>,
+    pub notify_on_url_expiry: Option<bool>,
+    pub notify_on_disk_low: Option<bool>,
+    pub silent_mode: Option<bool>,
+
+    pub auto_cleanup_history_days: Option<u32>,
+    pub log_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

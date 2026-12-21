@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -9,13 +10,17 @@ import {
   Film,
   FolderOpen,
   Info,
+  KeyRound,
   ListOrdered,
+  Magnet,
+  Network,
   RefreshCw,
   RotateCcw,
   Save,
   Settings as SettingsIcon,
   ShieldCheck,
   Sliders,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "../lib/tauri";
@@ -35,13 +40,30 @@ import type {
   UpdateSettingsRequest,
 } from "../types";
 import { IntegrationsView } from "./IntegrationsView";
+import {
+  AuthHostersPanel,
+  AutomationPanel,
+  ConnectionSpeedPanel,
+  FilesExtrasPanel,
+  GeneralExtraToggles,
+  MaintenancePanel,
+  NotificationsPanel,
+  ProxyNetworkPanel,
+  TorrentsSettingsPanel,
+} from "./SettingsPanels";
 
 type SettingsTab =
   | "general"
   | "downloads"
+  | "files"
   | "browsers"
+  | "proxy"
+  | "auth"
   | "media"
+  | "automation"
   | "scheduler"
+  | "torrents"
+  | "notifications"
   | "advanced"
   | "about";
 
@@ -334,11 +356,17 @@ export function SettingsView({
 
   const navItems: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
     { id: "general", label: "General", icon: <SettingsIcon className="h-3.5 w-3.5" /> },
-    { id: "downloads", label: "Downloads", icon: <DownloadIcon className="h-3.5 w-3.5" /> },
+    { id: "downloads", label: "Connection & Speed", icon: <DownloadIcon className="h-3.5 w-3.5" /> },
+    { id: "files", label: "Files & Folders", icon: <FolderOpen className="h-3.5 w-3.5" /> },
     { id: "browsers", label: "Browser Integration", icon: <Chrome className="h-3.5 w-3.5" /> },
+    { id: "proxy", label: "Proxy & Network", icon: <Network className="h-3.5 w-3.5" /> },
+    { id: "auth", label: "Auth & Hosters", icon: <KeyRound className="h-3.5 w-3.5" /> },
     { id: "media", label: "Media Capture", icon: <Film className="h-3.5 w-3.5" /> },
+    { id: "automation", label: "Automation", icon: <Sparkles className="h-3.5 w-3.5" /> },
     { id: "scheduler", label: "Scheduler & Queues", icon: <ListOrdered className="h-3.5 w-3.5" /> },
-    { id: "advanced", label: "Advanced", icon: <Sliders className="h-3.5 w-3.5" /> },
+    { id: "torrents", label: "Torrents", icon: <Magnet className="h-3.5 w-3.5" /> },
+    { id: "notifications", label: "Notifications", icon: <Bell className="h-3.5 w-3.5" /> },
+    { id: "advanced", label: "Advanced & Backup", icon: <Sliders className="h-3.5 w-3.5" /> },
     { id: "about", label: "About", icon: <Info className="h-3.5 w-3.5" /> },
   ];
 
@@ -586,6 +614,13 @@ export function SettingsView({
                   className="h-4 w-4 accent-white"
                 />
               </label>
+
+              <GeneralExtraToggles
+                settings={settings}
+                onSave={onSave}
+                onStatus={(m) => setStatusMsg(m)}
+                onError={(m) => setErrorMsg(m)}
+              />
             </div>
 
             <div className="flex justify-end pt-2">
@@ -780,6 +815,64 @@ export function SettingsView({
               </button>
             </div>
           </form>
+        )}
+
+        {tab === "downloads" && (
+          <ConnectionSpeedPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "files" && (
+          <FilesExtrasPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "proxy" && (
+          <ProxyNetworkPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "auth" && <AuthHostersPanel />}
+
+        {tab === "automation" && (
+          <AutomationPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "torrents" && (
+          <TorrentsSettingsPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "notifications" && (
+          <NotificationsPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+            soundEnabled={soundEnabled}
+            onToggleSound={onToggleSound}
+          />
         )}
 
         {tab === "browsers" && (
@@ -1089,6 +1182,12 @@ export function SettingsView({
 
         {tab === "advanced" && (
           <div className="space-y-4">
+            <MaintenancePanel
+              settings={settings}
+              onSave={onSave}
+              onStatus={(m) => setStatusMsg(m)}
+              onError={(m) => setErrorMsg(m)}
+            />
             <IntegrationsView
               tokens={tokens}
               plugins={plugins}

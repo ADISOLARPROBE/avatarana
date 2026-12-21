@@ -300,6 +300,85 @@ export interface AppSettings {
   diskBufferBytes: number;
   performanceProfile: PerformanceProfile;
   showMiniWindow: boolean;
+
+  // General
+  startMinimized: boolean;
+  closeToTray: boolean;
+  themeAccent: string;
+  portableMode: boolean;
+  rememberWindowPosition: boolean;
+  confirmExitWhenActive: boolean;
+
+  // Connection & Speed
+  snailModeEnabled: boolean;
+  snailModeSpeedBps: number;
+  retryIntervalSecs: number;
+  connectTimeoutSecs: number;
+  readTimeoutSecs: number;
+  customUserAgent: string;
+  perServerMaxConnections: number;
+  preferIpv4: boolean;
+
+  // Files & Folders
+  tempDownloadDir: string;
+  preallocateFiles: boolean;
+  preserveServerTimestamps: boolean;
+  autoCleanupIncomplete: boolean;
+  customNamingTemplate: string;
+  diskSpaceWarningMb: number;
+  autoOrganizeByCategory: boolean;
+
+  // Browser Integration
+  browserBridgeEnabled: boolean;
+  autoInterceptDownloads: boolean;
+  interceptExtensions: string;
+  interceptMinSizeKb: number;
+  domainAllowlist: string;
+  domainBlocklist: string;
+  modifierKeyBypass: boolean;
+  browserNativeFallback: boolean;
+
+  // Proxy & Network
+  proxyMode: string;
+  proxyUrl: string;
+  networkInterface: string;
+  dnsServer: string;
+
+  // Automation
+  postQueueAction: string;
+  autoExtractArchives: boolean;
+  deleteArchiveAfterExtract: boolean;
+  autoVerifyChecksum: boolean;
+  postDownloadScript: string;
+  antivirusCommand: string;
+
+  // Scheduler & Night Mode
+  nightModeEnabled: boolean;
+  nightModeStart: string;
+  nightModeStop: string;
+  nightModeSpeedBps: number;
+  nightModeDays: string[];
+  autoResumeScheduledQueues: boolean;
+
+  // Torrents
+  torrentUploadLimitBps: number;
+  torrentSeedRatioLimit: number;
+  torrentSeedTimeMins: number;
+  torrentMaxPeers: number;
+  torrentSequentialDefault: boolean;
+
+  // Notifications
+  notifyOnStart: boolean;
+  notifyOnComplete: boolean;
+  notifyOnFailure: boolean;
+  notifyOnQueueComplete: boolean;
+  notifyOnUrlExpiry: boolean;
+  notifyOnDiskLow: boolean;
+  silentMode: boolean;
+
+  // Advanced & Maintenance
+  autoCleanupHistoryDays: number;
+  logLevel: string;
 }
 
 export interface ApplicationStatus {
@@ -351,6 +430,75 @@ export interface UpdateSettingsRequest {
   diskBufferBytes?: number;
   performanceProfile?: PerformanceProfile;
   showMiniWindow?: boolean;
+
+  startMinimized?: boolean;
+  closeToTray?: boolean;
+  themeAccent?: string;
+  portableMode?: boolean;
+  rememberWindowPosition?: boolean;
+  confirmExitWhenActive?: boolean;
+
+  snailModeEnabled?: boolean;
+  snailModeSpeedBps?: number;
+  retryIntervalSecs?: number;
+  connectTimeoutSecs?: number;
+  readTimeoutSecs?: number;
+  customUserAgent?: string;
+  perServerMaxConnections?: number;
+  preferIpv4?: boolean;
+
+  tempDownloadDir?: string;
+  preallocateFiles?: boolean;
+  preserveServerTimestamps?: boolean;
+  autoCleanupIncomplete?: boolean;
+  customNamingTemplate?: string;
+  diskSpaceWarningMb?: number;
+  autoOrganizeByCategory?: boolean;
+
+  browserBridgeEnabled?: boolean;
+  autoInterceptDownloads?: boolean;
+  interceptExtensions?: string;
+  interceptMinSizeKb?: number;
+  domainAllowlist?: string;
+  domainBlocklist?: string;
+  modifierKeyBypass?: boolean;
+  browserNativeFallback?: boolean;
+
+  proxyMode?: string;
+  proxyUrl?: string;
+  networkInterface?: string;
+  dnsServer?: string;
+
+  postQueueAction?: string;
+  autoExtractArchives?: boolean;
+  deleteArchiveAfterExtract?: boolean;
+  autoVerifyChecksum?: boolean;
+  postDownloadScript?: string;
+  antivirusCommand?: string;
+
+  nightModeEnabled?: boolean;
+  nightModeStart?: string;
+  nightModeStop?: string;
+  nightModeSpeedBps?: number;
+  nightModeDays?: string[];
+  autoResumeScheduledQueues?: boolean;
+
+  torrentUploadLimitBps?: number;
+  torrentSeedRatioLimit?: number;
+  torrentSeedTimeMins?: number;
+  torrentMaxPeers?: number;
+  torrentSequentialDefault?: boolean;
+
+  notifyOnStart?: boolean;
+  notifyOnComplete?: boolean;
+  notifyOnFailure?: boolean;
+  notifyOnQueueComplete?: boolean;
+  notifyOnUrlExpiry?: boolean;
+  notifyOnDiskLow?: boolean;
+  silentMode?: boolean;
+
+  autoCleanupHistoryDays?: number;
+  logLevel?: string;
 }
 
 export interface ZipEntryInfo {

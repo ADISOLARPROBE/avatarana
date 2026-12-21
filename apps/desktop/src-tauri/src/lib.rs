@@ -178,6 +178,87 @@ async fn update_category_dir(
 }
 
 #[tauri::command]
+async fn check_db_integrity(state: State<'_, AppState>) -> Result<String, CommandError> {
+    state.app.check_db_integrity().await.map_err(Into::into)
+}
+
+#[tauri::command]
+async fn vacuum_db(state: State<'_, AppState>) -> Result<(), CommandError> {
+    state.app.vacuum_db().await.map_err(Into::into)
+}
+
+#[tauri::command]
+async fn cleanup_old_history(
+    state: State<'_, AppState>,
+    older_than_days: u32,
+) -> Result<u64, CommandError> {
+    state
+        .app
+        .cleanup_old_history(older_than_days)
+        .await
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+async fn export_settings_json(state: State<'_, AppState>) -> Result<String, CommandError> {
+    state.app.export_settings_json().await.map_err(Into::into)
+}
+
+#[tauri::command]
+async fn import_settings_json(
+    state: State<'_, AppState>,
+    raw_json: String,
+) -> Result<AppSettings, CommandError> {
+    state
+        .app
+        .import_settings_json(&raw_json)
+        .await
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+fn open_logs_folder() -> Result<(), CommandError> {
+    let paths = AvataranaPaths::system_default(None);
+    let logs_dir = paths
+        .db_path
+        .parent()
+        .map(|p| p.join("logs"))
+        .unwrap_or_else(|| std::env::temp_dir().join("avatarana-logs"));
+    let _ = std::fs::create_dir_all(&logs_dir);
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(&logs_dir)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "STORAGE_ERROR".into(),
+                message: format!("failed opening logs folder: {e}"),
+            })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&logs_dir)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "STORAGE_ERROR".into(),
+                message: format!("failed opening logs folder: {e}"),
+            })?;
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&logs_dir)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "STORAGE_ERROR".into(),
+                message: format!("failed opening logs folder: {e}"),
+            })?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn pick_folder(initial_dir: Option<String>) -> Result<Option<String>, CommandError> {
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "windows")]
@@ -1207,6 +1288,12 @@ pub fn run() {
             list_categories,
             create_category,
             update_category_dir,
+            check_db_integrity,
+            vacuum_db,
+            cleanup_old_history,
+            export_settings_json,
+            import_settings_json,
+            open_logs_folder,
             pick_folder,
             save_temp_torrent,
             get_settings,

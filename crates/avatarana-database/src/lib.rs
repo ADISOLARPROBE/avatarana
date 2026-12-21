@@ -231,6 +231,82 @@ impl Database {
         if let Some(v) = patch.show_mini_window {
             current.show_mini_window = v;
         }
+        macro_rules! set_opt {
+            ($field:ident) => {
+                if let Some(v) = patch.$field {
+                    current.$field = v;
+                }
+            };
+        }
+        set_opt!(start_minimized);
+        set_opt!(close_to_tray);
+        set_opt!(theme_accent);
+        set_opt!(portable_mode);
+        set_opt!(remember_window_position);
+        set_opt!(confirm_exit_when_active);
+        set_opt!(snail_mode_enabled);
+        set_opt!(snail_mode_speed_bps);
+        if let Some(v) = patch.retry_interval_secs {
+            current.retry_interval_secs = v.clamp(1, 300);
+        }
+        if let Some(v) = patch.connect_timeout_secs {
+            current.connect_timeout_secs = v.clamp(3, 120);
+        }
+        if let Some(v) = patch.read_timeout_secs {
+            current.read_timeout_secs = v.clamp(5, 600);
+        }
+        set_opt!(custom_user_agent);
+        if let Some(v) = patch.per_server_max_connections {
+            current.per_server_max_connections = v.clamp(1, 32);
+        }
+        set_opt!(prefer_ipv4);
+        set_opt!(temp_download_dir);
+        set_opt!(preallocate_files);
+        set_opt!(preserve_server_timestamps);
+        set_opt!(auto_cleanup_incomplete);
+        set_opt!(custom_naming_template);
+        set_opt!(disk_space_warning_mb);
+        set_opt!(auto_organize_by_category);
+        set_opt!(browser_bridge_enabled);
+        set_opt!(auto_intercept_downloads);
+        set_opt!(intercept_extensions);
+        set_opt!(intercept_min_size_kb);
+        set_opt!(domain_allowlist);
+        set_opt!(domain_blocklist);
+        set_opt!(modifier_key_bypass);
+        set_opt!(browser_native_fallback);
+        set_opt!(proxy_mode);
+        set_opt!(proxy_url);
+        set_opt!(network_interface);
+        set_opt!(dns_server);
+        set_opt!(post_queue_action);
+        set_opt!(auto_extract_archives);
+        set_opt!(delete_archive_after_extract);
+        set_opt!(auto_verify_checksum);
+        set_opt!(post_download_script);
+        set_opt!(antivirus_command);
+        set_opt!(night_mode_enabled);
+        set_opt!(night_mode_start);
+        set_opt!(night_mode_stop);
+        set_opt!(night_mode_speed_bps);
+        set_opt!(night_mode_days);
+        set_opt!(auto_resume_scheduled_queues);
+        set_opt!(torrent_upload_limit_bps);
+        set_opt!(torrent_seed_ratio_limit);
+        set_opt!(torrent_seed_time_mins);
+        if let Some(v) = patch.torrent_max_peers {
+            current.torrent_max_peers = v.clamp(1, 500);
+        }
+        set_opt!(torrent_sequential_default);
+        set_opt!(notify_on_start);
+        set_opt!(notify_on_complete);
+        set_opt!(notify_on_failure);
+        set_opt!(notify_on_queue_complete);
+        set_opt!(notify_on_url_expiry);
+        set_opt!(notify_on_disk_low);
+        set_opt!(silent_mode);
+        set_opt!(auto_cleanup_history_days);
+        set_opt!(log_level);
 
         let json = serde_json::to_string(&current).map_err(ser_err)?;
         let now = Utc::now().to_rfc3339();
@@ -318,6 +394,37 @@ impl Database {
         self.get_category(id)
             .await?
             .ok_or_else(|| DomainError::NotFound(format!("category '{id}' not found")))
+    }
+
+    pub async fn check_db_integrity(&self) -> Result<String, DomainError> {
+        let row = sqlx::query("PRAGMA integrity_check")
+            .fetch_one(&self.pool)
+            .await
+            .map_err(db_err)?;
+        let status: String = row.try_get(0).map_err(db_err)?;
+        Ok(status)
+    }
+
+    pub async fn vacuum_db(&self) -> Result<(), DomainError> {
+        sqlx::query("VACUUM")
+            .execute(&self.pool)
+            .await
+            .map_err(db_err)?;
+        Ok(())
+    }
+
+    pub async fn cleanup_old_history(&self, older_than_days: u32) -> Result<u64, DomainError> {
+        let cutoff = (Utc::now() - chrono::Duration::days(i64::from(older_than_days))).to_rfc3339();
+        let res = sqlx::query(
+            "DELETE FROM downloads
+             WHERE status IN ('completed', 'failed', 'cancelled')
+             AND updated_at < ?",
+        )
+        .bind(cutoff)
+        .execute(&self.pool)
+        .await
+        .map_err(db_err)?;
+        Ok(res.rows_affected())
     }
 
     pub async fn create_category(

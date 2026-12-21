@@ -64,6 +64,14 @@ export const api = {
     invoke<string | null>("pick_folder", { initialDir: initialDir ?? null }),
   saveTempTorrent: (fileName: string, bytes: number[]) =>
     invoke<string>("save_temp_torrent", { fileName, bytes }),
+  checkDbIntegrity: () => invoke<string>("check_db_integrity"),
+  vacuumDb: () => invoke<void>("vacuum_db"),
+  cleanupOldHistory: (olderThanDays: number) =>
+    invoke<number>("cleanup_old_history", { olderThanDays }),
+  exportSettingsJson: () => invoke<string>("export_settings_json"),
+  importSettingsJson: (rawJson: string) =>
+    invoke<AppSettings>("import_settings_json", { rawJson }),
+  openLogsFolder: () => invoke<void>("open_logs_folder"),
   getSettings: () => invoke<AppSettings>("get_settings"),
   updateSettings: (request: UpdateSettingsRequest) =>
     invoke<AppSettings>("update_settings", { request }),

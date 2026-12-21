@@ -282,6 +282,30 @@ impl AvataranaApp {
             .await
     }
 
+    pub async fn check_db_integrity(&self) -> Result<String, DomainError> {
+        self.db.check_db_integrity().await
+    }
+
+    pub async fn vacuum_db(&self) -> Result<(), DomainError> {
+        self.db.vacuum_db().await
+    }
+
+    pub async fn cleanup_old_history(&self, older_than_days: u32) -> Result<u64, DomainError> {
+        self.db.cleanup_old_history(older_than_days).await
+    }
+
+    pub async fn export_settings_json(&self) -> Result<String, DomainError> {
+        let s = self.db.get_settings().await?;
+        serde_json::to_string_pretty(&s)
+            .map_err(|e| DomainError::Internal(format!("settings export failed: {e}")))
+    }
+
+    pub async fn import_settings_json(&self, raw_json: &str) -> Result<AppSettings, DomainError> {
+        let patch: UpdateSettingsRequest = serde_json::from_str(raw_json)
+            .map_err(|e| DomainError::Validation(format!("invalid settings JSON: {e}")))?;
+        self.update_settings(patch).await
+    }
+
     pub async fn get_application_status(&self) -> Result<ApplicationStatus, DomainError> {
         self.engine.get_application_status().await
     }
