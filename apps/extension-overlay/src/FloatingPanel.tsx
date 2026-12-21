@@ -8,6 +8,7 @@ import {
   Headphones,
   Loader2,
   RefreshCw,
+  Scissors,
   ShieldAlert,
   X,
 } from "lucide-react";
@@ -21,13 +22,30 @@ import {
   type MediaFormatOption,
 } from "./types";
 
+function parseTimecodeSeconds(raw: string): number | null {
+  const t = raw.trim();
+  if (!t) return null;
+  const parts = t.split(":");
+  if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  const nums = parts.map(Number);
+  if (nums.length === 1) return nums[0];
+  if (nums.length === 2) return nums[1] < 60 ? nums[0] * 60 + nums[1] : null;
+  return nums[1] < 60 && nums[2] < 60 ? nums[0] * 3600 + nums[1] * 60 + nums[2] : null;
+}
+
 export interface FloatingPanelProps {
   hostname: string;
   items: DetectedMediaItem[];
   downloadsByUrl: Record<string, ActivePanelDownload>;
   initialExpanded?: boolean;
   onProbeFormats: (item: DetectedMediaItem) => void;
-  onDownload: (item: DetectedMediaItem, format: MediaFormatOption | null, audioOnly: boolean) => void;
+  onDownload: (
+    item: DetectedMediaItem,
+    format: MediaFormatOption | null,
+    audioOnly: boolean,
+    clipStart?: string,
+    clipEnd?: string
+  ) => void;
   onDismiss: () => void;
   onDisableSite: (hostname: string) => void;
 }
@@ -45,7 +63,16 @@ export function FloatingPanel({
   const [expanded, setExpanded] = useState(initialExpanded);
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null);
   const [audioOnly, setAudioOnly] = useState(false);
+  const [clipEnabled, setClipEnabled] = useState(false);
+  const [clipStart, setClipStart] = useState("00:00");
+  const [clipEnd, setClipEnd] = useState("00:30");
   const [selectedFormatByItem, setSelectedFormatByItem] = useState<Record<string, string>>({});
+
+  const parsedStart = parseTimecodeSeconds(clipStart);
+  const parsedEnd = parseTimecodeSeconds(clipEnd);
+  const clipValid =
+    !clipEnabled ||
+    (parsedStart !== null && parsedEnd !== null && parsedEnd > parsedStart);
 
   useEffect(() => {
     if (items.length === 0) {
@@ -296,11 +323,61 @@ export function FloatingPanel({
             </div>
           )}
 
+          {!activeItem.isDrmProtected && (
+            <div style={{ marginTop: 8, marginBottom: 8 }}>
+              <button
+                type="button"
+                className={clipEnabled ? "av-audio-toggle active" : "av-audio-toggle"}
+                onClick={() => setClipEnabled((v) => !v)}
+                style={{ width: "100%", justifyContent: "center" }}
+              >
+                <Scissors size={12} />
+                {clipEnabled ? "Clip part active (MM:SS)" : "Select video part (Start / End)"}
+              </button>
+              {clipEnabled && (
+                <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
+                  <input
+                    type="text"
+                    value={clipStart}
+                    onChange={(e) => setClipStart(e.target.value)}
+                    placeholder="00:00"
+                    aria-label="Clip start time"
+                    className="av-select"
+                    style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
+                  />
+                  <span style={{ color: "#71717a", fontSize: 11 }}>to</span>
+                  <input
+                    type="text"
+                    value={clipEnd}
+                    onChange={(e) => setClipEnd(e.target.value)}
+                    placeholder="00:30"
+                    aria-label="Clip end time"
+                    className="av-select"
+                    style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
+                  />
+                </div>
+              )}
+              {clipEnabled && !clipValid && (
+                <div style={{ fontSize: 10, color: "#fda4af", marginTop: 4 }}>
+                  End time must be after start time (e.g. 00:10 to 00:45).
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             className="av-primary-btn"
-            disabled={!canDownload || Boolean(activeItem.probing)}
-            onClick={() => onDownload(activeItem, chosenFormat, audioOnly)}
+            disabled={!canDownload || !clipValid || Boolean(activeItem.probing)}
+            onClick={() =>
+              onDownload(
+                activeItem,
+                chosenFormat,
+                audioOnly,
+                clipEnabled ? clipStart.trim() : undefined,
+                clipEnabled ? clipEnd.trim() : undefined
+              )
+            }
           >
             {activeItem.probing ? (
               <>
@@ -310,7 +387,11 @@ export function FloatingPanel({
             ) : (
               <>
                 <Download size={14} />
-                {audioOnly ? "Download Audio Only" : "Download via Avatarana"}
+                {clipEnabled
+                  ? `Download Clip (${clipStart}–${clipEnd})`
+                  : audioOnly
+                    ? "Download Audio Only"
+                    : "Download via Avatarana"}
               </>
             )}
           </button>

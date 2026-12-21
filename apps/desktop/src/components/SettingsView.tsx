@@ -12,7 +12,6 @@ import {
   FolderOpen,
   Info,
   Instagram,
-  KeyRound,
   ListOrdered,
   Magnet,
   Network,
@@ -43,7 +42,6 @@ import type {
 } from "../types";
 import { IntegrationsView } from "./IntegrationsView";
 import {
-  AuthHostersPanel,
   AutomationPanel,
   BrowserInterceptionPanel,
   ConnectionSpeedPanel,
@@ -55,6 +53,7 @@ import {
   NightModePanel,
   NotificationsPanel,
   ProxyNetworkPanel,
+  ToggleSwitch,
   TorrentsSettingsPanel,
 } from "./SettingsPanels";
 
@@ -65,7 +64,6 @@ type SettingsTab =
   | "file_handling"
   | "browsers"
   | "proxy"
-  | "auth"
   | "media"
   | "instagram"
   | "automation"
@@ -369,7 +367,6 @@ export function SettingsView({
     { id: "file_handling", label: "File Handling", icon: <FileCog className="h-3.5 w-3.5" /> },
     { id: "browsers", label: "Browser Integration", icon: <Chrome className="h-3.5 w-3.5" /> },
     { id: "proxy", label: "Proxy & Network", icon: <Network className="h-3.5 w-3.5" /> },
-    { id: "auth", label: "Auth & Hosters", icon: <KeyRound className="h-3.5 w-3.5" /> },
     { id: "media", label: "Media Capture", icon: <Film className="h-3.5 w-3.5" /> },
     { id: "instagram", label: "Instagram Downloader", icon: <Instagram className="h-3.5 w-3.5" /> },
     { id: "automation", label: "Automation", icon: <Sparkles className="h-3.5 w-3.5" /> },
@@ -596,27 +593,44 @@ export function SettingsView({
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+              <div
+                onClick={() => onToggleSound(!soundEnabled)}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+              >
                 <span>Play sound when a download finishes</span>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={soundEnabled}
-                  onChange={(e) => onToggleSound(e.target.checked)}
-                  className="h-4 w-4 accent-white"
+                  onChange={(v) => onToggleSound(v)}
+                  ariaLabel="Play sound when a download finishes"
                 />
-              </label>
+              </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+              <div
+                onClick={() => onToggleClipboard(!clipboardMonitor)}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+              >
                 <span>Detect copied download links from clipboard</span>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={clipboardMonitor}
-                  onChange={(e) => onToggleClipboard(e.target.checked)}
-                  className="h-4 w-4 accent-white"
+                  onChange={(v) => onToggleClipboard(v)}
+                  ariaLabel="Detect copied download links from clipboard"
                 />
-              </label>
+              </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+              <div
+                onClick={() => {
+                  const next = !showMiniWindow;
+                  setShowMiniWindow(next);
+                  void onSave({ showMiniWindow: next }).then(() =>
+                    setStatusMsg(
+                      next
+                        ? "Mini download popup window enabled."
+                        : "Mini download popup window turned off."
+                    )
+                  );
+                }}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+              >
                 <div>
                   <div className="font-medium text-zinc-100">
                     Show mini download popup window automatically
@@ -625,11 +639,9 @@ export function SettingsView({
                     Pop up the compact multi-stream window when a download starts or completes (can also be re-enabled here anytime)
                   </div>
                 </div>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={showMiniWindow}
-                  onChange={(e) => {
-                    const next = e.target.checked;
+                  onChange={(next) => {
                     setShowMiniWindow(next);
                     void onSave({ showMiniWindow: next }).then(() =>
                       setStatusMsg(
@@ -639,11 +651,14 @@ export function SettingsView({
                       )
                     );
                   }}
-                  className="h-4 w-4 accent-white"
+                  ariaLabel="Show mini download popup window automatically"
                 />
-              </label>
+              </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+              <div
+                onClick={() => void handleToggleLaunchAtLogin(!launchAtLogin)}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+              >
                 <div>
                   <div className="font-medium text-zinc-100">
                     Start quietly in background when Windows starts
@@ -652,13 +667,12 @@ export function SettingsView({
                     Keeps instant browser download popups ready without opening the main window
                   </div>
                 </div>
-                <input
-                  type="checkbox"
+                <ToggleSwitch
                   checked={launchAtLogin}
-                  onChange={(e) => void handleToggleLaunchAtLogin(e.target.checked)}
-                  className="h-4 w-4 accent-white"
+                  onChange={(next) => void handleToggleLaunchAtLogin(next)}
+                  ariaLabel="Start quietly in background when Windows starts"
                 />
-              </label>
+              </div>
 
               <GeneralExtraToggles
                 settings={settings}
@@ -693,20 +707,22 @@ export function SettingsView({
               </p>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.08] bg-[#09090C] px-4 py-3 text-zinc-200">
+            <div
+              onClick={() => setAutoOptimizeSpeed(!autoOptimizeSpeed)}
+              className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.08] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.14]"
+            >
               <div>
                 <div className="font-semibold text-white">Automatic Speed Optimization</div>
                 <div className="text-[11px] text-zinc-500">
                   Dynamically scales connections per file based on measured throughput and disk speed
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <ToggleSwitch
                 checked={autoOptimizeSpeed}
-                onChange={(e) => setAutoOptimizeSpeed(e.target.checked)}
-                className="h-4 w-4 accent-white"
+                onChange={setAutoOptimizeSpeed}
+                ariaLabel="Automatic Speed Optimization"
               />
-            </label>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -839,15 +855,17 @@ export function SettingsView({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200">
+            <div
+              onClick={() => setAutoResumeOnStartup(!autoResumeOnStartup)}
+              className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+            >
               <span>Automatically resume unfinished downloads on launch</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
                 checked={autoResumeOnStartup}
-                onChange={(e) => setAutoResumeOnStartup(e.target.checked)}
-                className="h-4 w-4 accent-white"
+                onChange={setAutoResumeOnStartup}
+                ariaLabel="Automatically resume unfinished downloads on launch"
               />
-            </label>
+            </div>
 
             <div className="flex justify-end pt-1">
               <button
@@ -906,8 +924,6 @@ export function SettingsView({
             onError={(m) => setErrorMsg(m)}
           />
         )}
-
-        {tab === "auth" && <AuthHostersPanel />}
 
         {tab === "automation" && (
           <AutomationPanel

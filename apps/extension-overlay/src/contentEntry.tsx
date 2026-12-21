@@ -114,7 +114,13 @@ function ContentOverlayApp({ initialItems }: { initialItems: DetectedMediaItem[]
   }, []);
 
   const handleDownload = useCallback(
-    (item: DetectedMediaItem, format: MediaFormatOption | null, audioOnly: boolean) => {
+    (
+      item: DetectedMediaItem,
+      format: MediaFormatOption | null,
+      audioOnly: boolean,
+      clipStart?: string,
+      clipEnd?: string
+    ) => {
       setDownloadsByUrl((prev) => ({
         ...prev,
         [item.url]: {
@@ -139,6 +145,8 @@ function ContentOverlayApp({ initialItems }: { initialItems: DetectedMediaItem[]
           pageUrl: item.pageUrl || window.location.href,
           mediaType: audioOnly || format?.isAudioOnly ? "audio" : item.mediaType,
           mediaUrlKey: item.url,
+          clipStart: clipStart || null,
+          clipEnd: clipEnd || null,
         },
         (resp) => {
           if (chrome.runtime.lastError || !resp?.ok) {

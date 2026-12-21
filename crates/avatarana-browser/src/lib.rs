@@ -67,6 +67,10 @@ pub struct DownloadMediaPayload {
     pub page_url: Option<String>,
     pub referrer: Option<String>,
     pub media_type: Option<String>,
+    #[serde(default)]
+    pub clip_start: Option<String>,
+    #[serde(default)]
+    pub clip_end: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

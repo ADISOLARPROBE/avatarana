@@ -507,6 +507,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       pageUrl: msg.pageUrl || null,
       referrer: msg.pageUrl || null,
       mediaType: msg.mediaType || null,
+      clipStart: msg.clipStart || null,
+      clipEnd: msg.clipEnd || null,
       openMini: true,
     })
       .then((result) => {

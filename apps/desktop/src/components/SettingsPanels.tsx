@@ -27,20 +27,63 @@ interface ToggleRowProps {
   onChange: (next: boolean) => void;
 }
 
+export function ToggleSwitch({
+  checked,
+  onChange,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  ariaLabel?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onChange(!checked);
+      }}
+      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 ${
+        checked
+          ? "border-white bg-white"
+          : "border-white/20 bg-zinc-800 hover:border-white/35"
+      }`}
+    >
+      <span
+        className={`pointer-events-none inline-block h-3.5 w-3.5 rounded-full transition-transform duration-150 ${
+          checked
+            ? "translate-x-[18px] bg-[#09090B]"
+            : "translate-x-[3px] bg-zinc-400"
+        }`}
+      />
+    </button>
+  );
+}
+
 export function SettingToggleRow({ title, desc, checked, onChange }: ToggleRowProps) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onChange(!checked)}
+      onKeyDown={(e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          onChange(!checked);
+        }
+      }}
+      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3 text-zinc-200 transition hover:border-white/[0.12]"
+    >
       <div>
         <div className="font-medium text-zinc-100">{title}</div>
         {desc && <div className="text-[11px] text-zinc-500">{desc}</div>}
       </div>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 shrink-0 accent-white"
-      />
-    </label>
+      <ToggleSwitch checked={checked} onChange={onChange} ariaLabel={title} />
+    </div>
   );
 }
 

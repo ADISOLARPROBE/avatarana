@@ -1095,8 +1095,8 @@ impl AvataranaApp {
                         format_id: parsed.format_id,
                         file_name: parsed.file_name,
                         output_dir: None,
-                        clip_start: None,
-                        clip_end: None,
+                        clip_start: parsed.clip_start,
+                        clip_end: parsed.clip_end,
                     })
                     .await?
                 } else {
