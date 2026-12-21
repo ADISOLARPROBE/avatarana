@@ -579,6 +579,8 @@ async fn run(cli: Cli) -> Result<(), DomainError> {
                         format_id,
                         file_name: None,
                         output_dir: output,
+                        clip_start: None,
+                        clip_end: None,
                     })
                     .await?;
                 if let Ok(dl_id) = DownloadId::from_str(res.trim()) {

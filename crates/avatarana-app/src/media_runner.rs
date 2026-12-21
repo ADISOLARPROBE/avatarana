@@ -203,13 +203,21 @@ pub async fn start_ytdlp_tracked_download(
     out_dir: &Path,
     file_name_override: Option<&str>,
     category_id: Option<String>,
+    clip_range: Option<(u64, u64)>,
 ) -> Result<Download, DomainError> {
+    avatarana_media::ensure_no_drm(asset)?;
     let ytdlp_bin = resolve_tool_binary("yt-dlp", "--version").ok_or_else(|| {
         DomainError::Validation(
-            "external tool 'yt-dlp' is not installed; install external tools in Power Tools first"
+            "external tool 'yt-dlp' is not installed; install external tools in Settings first"
                 .into(),
         )
     })?;
+    if clip_range.is_some() && resolve_tool_binary("ffmpeg", "-version").is_none() {
+        return Err(DomainError::Validation(
+            "video clip trimming requires 'ffmpeg'; install external media tools in Settings first"
+                .into(),
+        ));
+    }
     let valid_url = validate_public_url(&asset.media_url)?;
 
     let is_audio_mp3 = chosen_format.format_id == "ytdlp-audio:mp3";
@@ -233,7 +241,12 @@ pub async fn start_ytdlp_tracked_download(
         .trim_end_matches(".m4a")
         .trim_end_matches(".webm");
     let safe_stem = sanitize_filename(stem, "video");
-    let display_name = format!("{safe_stem}.{ext_hint}");
+    let final_stem = if let Some((s, e)) = clip_range {
+        format!("{safe_stem}_clip_{s}-{e}")
+    } else {
+        safe_stem
+    };
+    let display_name = format!("{final_stem}.{ext_hint}");
 
     let now = Utc::now();
     let dl = Download {
@@ -329,8 +342,19 @@ pub async fn start_ytdlp_tracked_download(
             cmd.args(["-f", "bv*+ba/best", "--merge-output-format", "mp4"]);
         }
 
+        if let Some((start_s, end_s)) = clip_range {
+            let section = format!(
+                "*{}-{}",
+                avatarana_media::format_timecode(start_s),
+                avatarana_media::format_timecode(end_s)
+            );
+            cmd.arg("--download-sections")
+                .arg(section)
+                .arg("--force-keyframes-at-cuts");
+        }
+
         std::fs::create_dir_all(&out_dir_buf).ok();
-        let out_template = out_dir_buf.join(format!("{safe_stem}.%(ext)s"));
+        let out_template = out_dir_buf.join(format!("{final_stem}.%(ext)s"));
         cmd.arg("-o")
             .arg(out_template.to_string_lossy().as_ref())
             .arg(valid_url.as_str())

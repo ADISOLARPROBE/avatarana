@@ -477,6 +477,10 @@ pub struct DownloadMediaRequest {
     pub format_id: Option<String>,
     pub file_name: Option<String>,
     pub output_dir: Option<String>,
+    #[serde(default)]
+    pub clip_start: Option<String>,
+    #[serde(default)]
+    pub clip_end: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

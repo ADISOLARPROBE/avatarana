@@ -350,6 +350,18 @@ impl AvataranaApp {
     }
 
     pub async fn probe_media(&self, req: ProbeMediaRequest) -> Result<MediaAsset, DomainError> {
+        if avatarana_media::is_instagram_media_url(&req.url) {
+            let yt = YtDlpAdapter::new();
+            if !yt.is_available() {
+                return Err(DomainError::Validation(
+                    "Instagram Reel/Post downloads require 'yt-dlp'; install external media tools in Settings → Media Capture first"
+                        .into(),
+                ));
+            }
+            let ig_asset = yt.probe_public_media(&req.url, req.source_page_url.as_deref())?;
+            self.cache_ephemeral_media(&ig_asset).await;
+            return Ok(ig_asset);
+        }
         let probed = probe_media(&self.http, &req.url, req.source_page_url.as_deref()).await;
         let asset = match probed {
             Ok(a)
@@ -539,10 +551,27 @@ impl AvataranaApp {
             .unwrap_or(false);
         let category_id = Some(if is_audio { "cat-music" } else { "cat-videos" }.to_string());
 
+        let clip_range = avatarana_media::validate_clip_range(
+            req.clip_start.as_deref(),
+            req.clip_end.as_deref(),
+        )?;
+
         let settings = self.db.get_settings().await?;
         let out_dir = match req.output_dir.as_deref().filter(|s| !s.trim().is_empty()) {
             Some(dir) => validate_output_dir(dir)?,
-            None => PathBuf::from(&settings.default_output_dir),
+            None => {
+                if let Some(ref cid) = category_id {
+                    self.db
+                        .get_category(cid)
+                        .await
+                        .ok()
+                        .flatten()
+                        .map(|c| PathBuf::from(c.default_dir))
+                        .unwrap_or_else(|| PathBuf::from(&settings.default_output_dir))
+                } else {
+                    PathBuf::from(&settings.default_output_dir)
+                }
+            }
         };
 
         if chosen_format.format_id.starts_with("ytdlp-") {
@@ -553,8 +582,16 @@ impl AvataranaApp {
                 &out_dir,
                 req.file_name.as_deref(),
                 category_id,
+                clip_range,
             )
             .await;
+        }
+
+        if clip_range.is_some() {
+            return Err(DomainError::Validation(
+                "time-range clipping is currently supported for analyzed video pages (YouTube, Instagram Reels/Posts, and yt-dlp-supported URLs) with ffmpeg installed"
+                    .into(),
+            ));
         }
 
         if asset.protocol == MediaProtocol::Direct {
@@ -1033,6 +1070,8 @@ impl AvataranaApp {
                         format_id: parsed.format_id,
                         file_name: parsed.file_name,
                         output_dir: None,
+                        clip_start: None,
+                        clip_end: None,
                     })
                     .await?
                 } else {

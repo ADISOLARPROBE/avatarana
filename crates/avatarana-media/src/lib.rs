@@ -393,6 +393,106 @@ pub fn ensure_no_drm(asset: &MediaAsset) -> Result<(), DomainError> {
     Ok(())
 }
 
+/// Returns true for public Instagram Reel / Post / TV URLs (`instagram.com/reel/...`, `/reels/...`, `/p/...`, `/tv/...`).
+/// Avatarana only probes public, unauthenticated posts without cookies or login bypass.
+#[must_use]
+pub fn is_instagram_media_url(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw.trim()) else {
+        return false;
+    };
+    let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
+    let is_ig_host = host == "instagram.com"
+        || host == "www.instagram.com"
+        || host == "m.instagram.com"
+        || host == "instagr.am"
+        || host == "www.instagr.am";
+    if !is_ig_host {
+        return false;
+    }
+    let path = parsed.path().to_ascii_lowercase();
+    path.starts_with("/reel/")
+        || path.starts_with("/reels/")
+        || path.starts_with("/p/")
+        || path.starts_with("/tv/")
+}
+
+/// Parses a clip timestamp in `SS`, `MM:SS`, or `HH:MM:SS` format into whole seconds.
+pub fn parse_timecode_seconds(raw: &str) -> Result<u64, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(DomainError::Validation("timecode cannot be empty".into()));
+    }
+    let parts: Vec<&str> = trimmed.split(':').collect();
+    let parse_num = |s: &str| {
+        s.parse::<u64>()
+            .map_err(|_| DomainError::Validation(format!("invalid timecode '{trimmed}'")))
+    };
+    match parts.as_slice() {
+        [secs] => parse_num(secs),
+        [mins, secs] => {
+            let m = parse_num(mins)?;
+            let s = parse_num(secs)?;
+            if s >= 60 {
+                return Err(DomainError::Validation(format!(
+                    "seconds must be 0–59 in '{trimmed}'"
+                )));
+            }
+            Ok(m.saturating_mul(60).saturating_add(s))
+        }
+        [hours, mins, secs] => {
+            let h = parse_num(hours)?;
+            let m = parse_num(mins)?;
+            let s = parse_num(secs)?;
+            if m >= 60 || s >= 60 {
+                return Err(DomainError::Validation(format!(
+                    "minutes and seconds must be 0–59 in '{trimmed}'"
+                )));
+            }
+            Ok(h.saturating_mul(3600)
+                .saturating_add(m.saturating_mul(60))
+                .saturating_add(s))
+        }
+        _ => Err(DomainError::Validation(format!(
+            "invalid timecode '{trimmed}'; use HH:MM:SS, MM:SS, or seconds"
+        ))),
+    }
+}
+
+/// Formats seconds as `HH:MM:SS`.
+#[must_use]
+pub fn format_timecode(total_seconds: u64) -> String {
+    let h = total_seconds / 3600;
+    let m = (total_seconds % 3600) / 60;
+    let s = total_seconds % 60;
+    format!("{h:02}:{m:02}:{s:02}")
+}
+
+/// Validates an optional `(start, end)` video clip selection.
+/// Returns `Ok(None)` when neither bound is provided, or `Ok(Some((start_s, end_s)))` when valid.
+pub fn validate_clip_range(
+    start: Option<&str>,
+    end: Option<&str>,
+) -> Result<Option<(u64, u64)>, DomainError> {
+    let s_opt = start.map(str::trim).filter(|s| !s.is_empty());
+    let e_opt = end.map(str::trim).filter(|s| !s.is_empty());
+    match (s_opt, e_opt) {
+        (None, None) => Ok(None),
+        (Some(_), None) | (None, Some(_)) => Err(DomainError::Validation(
+            "provide both clip start and end times (e.g. 00:10 to 00:45)".into(),
+        )),
+        (Some(s), Some(e)) => {
+            let start_s = parse_timecode_seconds(s)?;
+            let end_s = parse_timecode_seconds(e)?;
+            if end_s <= start_s {
+                return Err(DomainError::Validation(
+                    "clip end time must be greater than start time".into(),
+                ));
+            }
+            Ok(Some((start_s, end_s)))
+        }
+    }
+}
+
 /// Builds a `MediaAsset` record for a direct media file URL.
 pub fn build_direct_media_asset(
     url_raw: &str,
@@ -539,5 +639,35 @@ mod tests {
             Some((500, Some(1000), 0, None))
         );
         assert_eq!(parse_ytdlp_progress_line("something else"), None);
+    }
+
+    #[test]
+    fn validates_clip_ranges_and_instagram_urls() {
+        assert_eq!(parse_timecode_seconds("45").unwrap(), 45);
+        assert_eq!(parse_timecode_seconds("01:30").unwrap(), 90);
+        assert_eq!(parse_timecode_seconds("01:02:03").unwrap(), 3723);
+        assert!(parse_timecode_seconds("00:75").is_err());
+
+        assert_eq!(validate_clip_range(None, None).unwrap(), None);
+        assert_eq!(
+            validate_clip_range(Some("00:10"), Some("00:40")).unwrap(),
+            Some((10, 40))
+        );
+        assert!(validate_clip_range(Some("00:40"), Some("00:10")).is_err());
+        assert!(validate_clip_range(Some("00:10"), None).is_err());
+        assert_eq!(format_timecode(3723), "01:02:03");
+
+        assert!(is_instagram_media_url(
+            "https://www.instagram.com/reel/ABC123/"
+        ));
+        assert!(is_instagram_media_url("https://instagram.com/p/XYZ789/"));
+        assert!(is_instagram_media_url(
+            "https://www.instagram.com/reels/DEF456/"
+        ));
+        assert!(is_instagram_media_url(
+            "https://www.instagram.com/tv/GHI000/"
+        ));
+        assert!(!is_instagram_media_url("https://www.instagram.com/explore/"));
+        assert!(!is_instagram_media_url("https://example.com/reel/123"));
     }
 }

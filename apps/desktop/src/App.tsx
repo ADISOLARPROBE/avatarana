@@ -1101,8 +1101,14 @@ export function App() {
           {section === "media" && (
             <MediaGrabberView
               onProbe={async (url) => api.probeMedia(url)}
-              onDownload={async (assetId, formatId) => {
-                const out = await api.downloadMedia(assetId, formatId);
+              onDownload={async (assetId, formatId, clipStart, clipEnd) => {
+                const out = await api.downloadMedia(
+                  assetId,
+                  formatId,
+                  undefined,
+                  clipStart,
+                  clipEnd
+                );
                 await refreshAll();
                 return out;
               }}

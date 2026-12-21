@@ -745,6 +745,8 @@ async fn queues_media_hls_crawler_tokens_and_plugins_end_to_end() {
             format_id: Some("hls-0".into()),
             file_name: Some("clip.ts".into()),
             output_dir: Some(tmp.path().to_string_lossy().into()),
+            clip_start: None,
+            clip_end: None,
         })
         .await
         .unwrap();
@@ -757,6 +759,8 @@ async fn queues_media_hls_crawler_tokens_and_plugins_end_to_end() {
             format_id: Some("hls-0".into()),
             file_name: Some("tracked_clip.ts".into()),
             output_dir: Some(tmp.path().to_string_lossy().into()),
+            clip_start: None,
+            clip_end: None,
         })
         .await
         .unwrap();
@@ -785,6 +789,8 @@ async fn queues_media_hls_crawler_tokens_and_plugins_end_to_end() {
             format_id: None,
             file_name: None,
             output_dir: None,
+            clip_start: None,
+            clip_end: None,
         })
         .await
         .is_err());

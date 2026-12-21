@@ -86,9 +86,21 @@ export const api = {
   probeMedia: (url: string, sourcePageUrl?: string) =>
     invoke<MediaAsset>("probe_media", { request: { url, sourcePageUrl } }),
   listMediaAssets: () => invoke<MediaAsset[]>("list_media_assets"),
-  downloadMedia: (assetId: string, formatId?: string, fileName?: string) =>
+  downloadMedia: (
+    assetId: string,
+    formatId?: string,
+    fileName?: string,
+    clipStart?: string,
+    clipEnd?: string
+  ) =>
     invoke<string>("download_media", {
-      request: { assetId, formatId, fileName },
+      request: {
+        assetId,
+        formatId,
+        fileName,
+        clipStart: clipStart?.trim() || undefined,
+        clipEnd: clipEnd?.trim() || undefined,
+      },
     }),
 
   // Website Crawler
