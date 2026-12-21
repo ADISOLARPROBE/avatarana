@@ -33,6 +33,33 @@ function parseTimecodeSeconds(raw: string): number | null {
   return nums[1] < 60 && nums[2] < 60 ? nums[0] * 3600 + nums[1] * 60 + nums[2] : null;
 }
 
+function formatTimestamp(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+}
+
+function parseUrlStartTimestamp(urlRaw: string): number | null {
+  try {
+    const u = new URL(urlRaw);
+    const t = u.searchParams.get("t") || u.searchParams.get("start");
+    if (!t) return null;
+    if (/^\d+$/.test(t)) return Number(t);
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+    if (!m) return null;
+    const secs =
+      (Number(m[1] || 0) * 3600) +
+      (Number(m[2] || 0) * 60) +
+      Number(m[3] || 0);
+    return secs > 0 ? secs : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface FloatingPanelProps {
   hostname: string;
   items: DetectedMediaItem[];
@@ -46,6 +73,7 @@ export interface FloatingPanelProps {
     clipStart?: string,
     clipEnd?: string
   ) => void;
+  onGetCurrentTime?: () => number | null;
   onDismiss: () => void;
   onDisableSite: (hostname: string) => void;
 }
@@ -57,6 +85,7 @@ export function FloatingPanel({
   initialExpanded = false,
   onProbeFormats,
   onDownload,
+  onGetCurrentTime,
   onDismiss,
   onDisableSite,
 }: FloatingPanelProps) {
@@ -73,6 +102,20 @@ export function FloatingPanel({
   const clipValid =
     !clipEnabled ||
     (parsedStart !== null && parsedEnd !== null && parsedEnd > parsedStart);
+  const clipDurationSecs =
+    parsedStart !== null && parsedEnd !== null && parsedEnd > parsedStart
+      ? parsedEnd - parsedStart
+      : null;
+
+  const isInstagram = /(^|\.)instagram\.com$/i.test(hostname);
+
+  useEffect(() => {
+    const startFromUrl = parseUrlStartTimestamp(window.location.href);
+    if (startFromUrl !== null) {
+      setClipStart(formatTimestamp(startFromUrl));
+      setClipEnd(formatTimestamp(startFromUrl + 30));
+    }
+  }, [hostname]);
 
   useEffect(() => {
     if (items.length === 0) {
@@ -335,26 +378,66 @@ export function FloatingPanel({
                 {clipEnabled ? "Clip part active (MM:SS)" : "Select video part (Start / End)"}
               </button>
               {clipEnabled && (
-                <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
-                  <input
-                    type="text"
-                    value={clipStart}
-                    onChange={(e) => setClipStart(e.target.value)}
-                    placeholder="00:00"
-                    aria-label="Clip start time"
-                    className="av-select"
-                    style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
-                  />
-                  <span style={{ color: "#71717a", fontSize: 11 }}>to</span>
-                  <input
-                    type="text"
-                    value={clipEnd}
-                    onChange={(e) => setClipEnd(e.target.value)}
-                    placeholder="00:30"
-                    aria-label="Clip end time"
-                    className="av-select"
-                    style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
-                  />
+                <div style={{ marginTop: 6 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      type="text"
+                      value={clipStart}
+                      onChange={(e) => setClipStart(e.target.value)}
+                      placeholder="00:00"
+                      aria-label="Clip start time"
+                      className="av-select"
+                      style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
+                    />
+                    <span style={{ color: "#71717a", fontSize: 11 }}>to</span>
+                    <input
+                      type="text"
+                      value={clipEnd}
+                      onChange={(e) => setClipEnd(e.target.value)}
+                      placeholder="00:30"
+                      aria-label="Clip end time"
+                      className="av-select"
+                      style={{ width: "45%", textAlign: "center", fontFamily: "monospace" }}
+                    />
+                  </div>
+                  {onGetCurrentTime && (
+                    <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
+                      <button
+                        type="button"
+                        className="av-audio-toggle"
+                        style={{ flex: 1, justifyContent: "center", fontSize: 10, padding: "4px 6px" }}
+                        onClick={() => {
+                          const now = onGetCurrentTime();
+                          if (now !== null) {
+                            setClipStart(formatTimestamp(now));
+                            if (parsedEnd === null || parsedEnd <= now) {
+                              setClipEnd(formatTimestamp(now + 30));
+                            }
+                          }
+                        }}
+                      >
+                        Set Start (Now)
+                      </button>
+                      <button
+                        type="button"
+                        className="av-audio-toggle"
+                        style={{ flex: 1, justifyContent: "center", fontSize: 10, padding: "4px 6px" }}
+                        onClick={() => {
+                          const now = onGetCurrentTime();
+                          if (now !== null) {
+                            setClipEnd(formatTimestamp(now));
+                          }
+                        }}
+                      >
+                        Set End (Now)
+                      </button>
+                    </div>
+                  )}
+                  {clipDurationSecs !== null && (
+                    <div style={{ fontSize: 10, color: "#a1a1aa", marginTop: 4 }}>
+                      Selected length: {formatDuration(clipDurationSecs)}
+                    </div>
+                  )}
                 </div>
               )}
               {clipEnabled && !clipValid && (
@@ -362,6 +445,12 @@ export function FloatingPanel({
                   End time must be after start time (e.g. 00:10 to 00:45).
                 </div>
               )}
+            </div>
+          )}
+
+          {isInstagram && !activeItem.isDrmProtected && (
+            <div className="av-info" style={{ marginBottom: 8 }}>
+              Instagram public Reel / post detected. Click Download to save via Avatarana.
             </div>
           )}
 

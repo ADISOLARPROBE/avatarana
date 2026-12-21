@@ -9,6 +9,27 @@ import type {
   MediaFormatOption,
 } from "./types";
 
+function isInstagramMediaPage(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (!/(^|\.)instagram\.com$/i.test(u.hostname)) return false;
+    return /^\/(reel|reels|p|tv)\/[^/?#]+/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function getCurrentVideoTimestampSeconds(): number | null {
+  const videos = Array.from(document.querySelectorAll("video"));
+  if (videos.length === 0) return null;
+  const active =
+    videos.find((v) => !v.paused && v.currentTime > 0) ??
+    videos.find((v) => v.readyState > 0) ??
+    videos[0];
+  if (!active || !Number.isFinite(active.currentTime)) return null;
+  return Math.max(0, Math.floor(active.currentTime));
+}
+
 function ContentOverlayApp({ initialItems }: { initialItems: DetectedMediaItem[] }) {
   const hostname = window.location.hostname;
   const [items, setItems] = useState<DetectedMediaItem[]>(initialItems);
@@ -210,6 +231,7 @@ function ContentOverlayApp({ initialItems }: { initialItems: DetectedMediaItem[]
       initialExpanded={false}
       onProbeFormats={handleProbeFormats}
       onDownload={handleDownload}
+      onGetCurrentTime={getCurrentVideoTimestampSeconds}
       onDismiss={() => setDismissed(true)}
       onDisableSite={handleDisableSite}
     />
@@ -259,6 +281,47 @@ function bootstrapContentOverlay() {
   if (window.top === window.self) {
     ensureMounted();
   }
+
+  // On Instagram Reel/Post/Carousel pages, ensure the floating download panel is available
+  // even when the post is image-only or uses dynamic blob playback.
+  const pushInstagramSnapshotIfApplicable = () => {
+    if (window.top !== window.self) return;
+    if (!isInstagramMediaPage(window.location.href)) return;
+    const ogImg =
+      document.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? null;
+    const pageTitle = document.title.trim() || "Instagram Post";
+    const isReel = /\/(reel|reels)\//i.test(window.location.pathname);
+    chrome.runtime.sendMessage(
+      {
+        kind: "dom_media_snapshot",
+        snapshot: {
+          elementKey: `instagram-page-${window.location.pathname}`,
+          mediaType: isReel ? "video" : "video",
+          sourceUrl: window.location.href,
+          pageUrl: window.location.href,
+          title: pageTitle,
+          thumbnailUrl: ogImg,
+          durationSeconds: null,
+          playbackState: "ready",
+          isBlob: false,
+          hasDrmKeys: false,
+          mimeType: isReel ? "video/mp4" : null,
+        },
+      },
+      () => {
+        void chrome.runtime.lastError;
+      }
+    );
+  };
+  pushInstagramSnapshotIfApplicable();
+  let lastIgHref = window.location.href;
+  const igTimer = window.setInterval(() => {
+    if (window.location.href !== lastIgHref) {
+      lastIgHref = window.location.href;
+      pushInstagramSnapshotIfApplicable();
+    }
+  }, 1500);
+  window.addEventListener("beforeunload", () => window.clearInterval(igTimer));
 
   const handle = observeDocumentMedia(
     document,
