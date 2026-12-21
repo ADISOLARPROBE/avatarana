@@ -25,7 +25,7 @@ export function CategoryFolderCards({
   onSelectCategory,
 }: CategoryFolderCardsProps) {
   return (
-    <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto pb-1">
+    <div className="flex flex-nowrap items-stretch justify-between gap-2">
       {categories.map((cat) => {
         const items = downloads.filter((d) => d.categoryId === cat.id);
         const totalSize = items.reduce(
@@ -42,14 +42,14 @@ export function CategoryFolderCards({
             key={cat.id}
             type="button"
             onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-            className={`group flex min-w-[132px] flex-1 flex-col items-center rounded-2xl border px-2.5 py-4 text-center transition ${
+            className={`group flex min-w-0 flex-1 flex-col items-center rounded-2xl border px-2 py-3 text-center transition ${
               isSelected
                 ? "border-white/35 bg-white/[0.06] shadow-[0_0_24px_rgba(255,255,255,0.06)]"
                 : "border-transparent bg-transparent hover:border-white/[0.08] hover:bg-white/[0.025]"
             }`}
           >
-            {/* Sculpted matte SVG folder matching Image 1 */}
-            <div className="relative mb-3 flex h-[92px] w-[128px] items-center justify-center">
+            {/* Sculpted matte SVG folder matching reference */}
+            <div className="relative mb-2.5 flex aspect-[112/82] w-full max-w-[124px] items-center justify-center">
               <svg
                 viewBox="0 0 112 82"
                 className="h-full w-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
@@ -132,10 +132,10 @@ export function CategoryFolderCards({
               </svg>
             </div>
 
-            <span className="max-w-full truncate text-[13.5px] font-medium text-zinc-100">
+            <span className="max-w-full truncate text-[13px] font-semibold text-zinc-100">
               {cat.name}
             </span>
-            <span className="mt-0.5 text-[11.5px] text-zinc-500">
+            <span className="mt-0.5 max-w-full truncate text-[11px] text-zinc-500">
               {items.length} {items.length === 1 ? "file" : "files"}
               {totalSize > 0 ? ` · ${formatBytes(totalSize)}` : ""}
             </span>
