@@ -7,9 +7,11 @@ import {
   ChevronRight,
   Chrome,
   Download as DownloadIcon,
+  FileCog,
   Film,
   FolderOpen,
   Info,
+  Instagram,
   KeyRound,
   ListOrdered,
   Magnet,
@@ -45,8 +47,10 @@ import {
   AutomationPanel,
   BrowserInterceptionPanel,
   ConnectionSpeedPanel,
+  FileHandlingPanel,
   FilesExtrasPanel,
   GeneralExtraToggles,
+  InstagramSettingsPanel,
   MaintenancePanel,
   NightModePanel,
   NotificationsPanel,
@@ -58,10 +62,12 @@ type SettingsTab =
   | "general"
   | "downloads"
   | "files"
+  | "file_handling"
   | "browsers"
   | "proxy"
   | "auth"
   | "media"
+  | "instagram"
   | "automation"
   | "scheduler"
   | "torrents"
@@ -360,10 +366,12 @@ export function SettingsView({
     { id: "general", label: "General", icon: <SettingsIcon className="h-3.5 w-3.5" /> },
     { id: "downloads", label: "Connection & Speed", icon: <DownloadIcon className="h-3.5 w-3.5" /> },
     { id: "files", label: "Files & Folders", icon: <FolderOpen className="h-3.5 w-3.5" /> },
+    { id: "file_handling", label: "File Handling", icon: <FileCog className="h-3.5 w-3.5" /> },
     { id: "browsers", label: "Browser Integration", icon: <Chrome className="h-3.5 w-3.5" /> },
     { id: "proxy", label: "Proxy & Network", icon: <Network className="h-3.5 w-3.5" /> },
     { id: "auth", label: "Auth & Hosters", icon: <KeyRound className="h-3.5 w-3.5" /> },
     { id: "media", label: "Media Capture", icon: <Film className="h-3.5 w-3.5" /> },
+    { id: "instagram", label: "Instagram Downloader", icon: <Instagram className="h-3.5 w-3.5" /> },
     { id: "automation", label: "Automation", icon: <Sparkles className="h-3.5 w-3.5" /> },
     { id: "scheduler", label: "Scheduler & Queues", icon: <ListOrdered className="h-3.5 w-3.5" /> },
     { id: "torrents", label: "Torrents", icon: <Magnet className="h-3.5 w-3.5" /> },
@@ -452,7 +460,22 @@ export function SettingsView({
                     void api
                       .pickFolder(defaultOutputDir)
                       .then((picked) => {
-                        if (picked) setDefaultOutputDir(picked);
+                        if (picked) {
+                          void api
+                            .validateWritableDir(picked)
+                            .then((validated) => {
+                              setDefaultOutputDir(validated);
+                              setErrorMsg(null);
+                              setStatusMsg(`Selected writable folder: ${validated}`);
+                            })
+                            .catch((err) =>
+                              setErrorMsg(
+                                typeof err === "object" && err && "message" in err
+                                  ? String((err as { message: unknown }).message)
+                                  : String(err)
+                              )
+                            );
+                        }
                       })
                       .catch((err) =>
                         setErrorMsg(
@@ -464,6 +487,26 @@ export function SettingsView({
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
                   Browse…
+                </button>
+                <button
+                  type="button"
+                  title="Reset to default Downloads folder"
+                  onClick={() => {
+                    void api
+                      .defaultDownloadDir()
+                      .then((dir) => {
+                        setDefaultOutputDir(dir);
+                        setStatusMsg(`Reset to default folder: ${dir} (click Save Changes to apply).`);
+                      })
+                      .catch((err) =>
+                        setErrorMsg(
+                          err instanceof Error ? err.message : String(err)
+                        )
+                      );
+                  }}
+                  className="av-btn-secondary h-10 shrink-0 px-3 text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </button>
               </div>
               <p className="mt-1 text-[11px] text-zinc-500">
@@ -830,6 +873,24 @@ export function SettingsView({
 
         {tab === "files" && (
           <FilesExtrasPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "file_handling" && (
+          <FileHandlingPanel
+            settings={settings}
+            onSave={onSave}
+            onStatus={(m) => setStatusMsg(m)}
+            onError={(m) => setErrorMsg(m)}
+          />
+        )}
+
+        {tab === "instagram" && (
+          <InstagramSettingsPanel
             settings={settings}
             onSave={onSave}
             onStatus={(m) => setStatusMsg(m)}

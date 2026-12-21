@@ -3,19 +3,22 @@ import {
   Bell,
   Clock,
   Database,
+  FileCog,
   FolderOpen,
   Gauge,
   Globe,
+  Instagram,
   KeyRound,
   Magnet,
   Network,
+  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "../lib/tauri";
-import type { AppSettings, UpdateSettingsRequest } from "../types";
+import type { AppSettings, FileHandlerRule, UpdateSettingsRequest } from "../types";
 
 interface ToggleRowProps {
   title: string;
@@ -113,6 +116,27 @@ export function GeneralExtraToggles({
           <option value="emerald">Emerald</option>
           <option value="sky">Sky Blue</option>
           <option value="amber">Amber</option>
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#09090C] px-4 py-3">
+        <div>
+          <div className="font-medium text-zinc-100">Language</div>
+          <div className="text-[11px] text-zinc-500">
+            Preferred display language for Avatarana
+          </div>
+        </div>
+        <select
+          value={settings.language ?? "en"}
+          onChange={(e) => toggle({ language: e.target.value }, "Language")}
+          className="av-input h-9 px-3 text-xs"
+        >
+          <option value="en">English</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+          <option value="ja">日本語</option>
+          <option value="zh">中文</option>
         </select>
       </div>
     </div>
@@ -1369,6 +1393,348 @@ export function NightModePanel({
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? "Saving…" : "Save Schedule"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const DEFAULT_FILE_HANDLERS: FileHandlerRule[] = [
+  {
+    category: "video",
+    label: "Video",
+    extensions: "mp4,mkv,avi,mov,webm",
+    appPath: "",
+    afterAction: "none",
+  },
+  {
+    category: "audio",
+    label: "Audio",
+    extensions: "mp3,wav,flac,aac,m4a",
+    appPath: "",
+    afterAction: "none",
+  },
+  {
+    category: "documents",
+    label: "Documents",
+    extensions: "pdf,doc,docx,txt,xls,xlsx,ppt,pptx",
+    appPath: "",
+    afterAction: "none",
+  },
+  {
+    category: "images",
+    label: "Images",
+    extensions: "png,jpg,jpeg,webp,svg",
+    appPath: "",
+    afterAction: "none",
+  },
+  {
+    category: "archives",
+    label: "Archives",
+    extensions: "zip,rar,7z,tar,gz",
+    appPath: "",
+    afterAction: "none",
+  },
+  {
+    category: "software",
+    label: "Software",
+    extensions: "exe,msi,apk,dmg,deb,appimage",
+    appPath: "",
+    afterAction: "none",
+  },
+];
+
+export function FileHandlingPanel({
+  settings,
+  onSave,
+  onStatus,
+  onError,
+}: ExtraPanelProps) {
+  const [rules, setRules] = useState<FileHandlerRule[]>(() =>
+    settings.fileHandlers && settings.fileHandlers.length > 0
+      ? settings.fileHandlers
+      : DEFAULT_FILE_HANDLERS
+  );
+  const [saving, setSaving] = useState(false);
+
+  const updateRule = (idx: number, patch: Partial<FileHandlerRule>) => {
+    setRules((prev) =>
+      prev.map((r, i) => (i === idx ? { ...r, ...patch } : r))
+    );
+  };
+
+  const handleBrowseApp = async (idx: number) => {
+    try {
+      const picked = await api.pickExecutable(rules[idx]?.appPath || undefined);
+      if (picked) {
+        updateRule(idx, { appPath: picked });
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({ fileHandlers: rules });
+      onStatus("File handling & default applications saved.");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090C] text-white">
+            <FileCog className="h-3.5 w-3.5" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              File Handling &amp; Default Applications
+            </h2>
+            <p className="text-[11px] text-zinc-400">
+              Choose which external player, viewer, or editor opens downloaded files by category.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setRules(DEFAULT_FILE_HANDLERS)}
+          className="av-btn-secondary h-8 px-3 text-[11px]"
+        >
+          <RotateCcw className="h-3 w-3" />
+          Reset All
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        {rules.map((rule, idx) => (
+          <div
+            key={rule.category}
+            className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#09090C] p-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-semibold text-white">
+                  {rule.label}
+                </span>
+                <span className="ml-2 font-mono text-[10.5px] text-zinc-500">
+                  {rule.extensions.toUpperCase()}
+                </span>
+              </div>
+              <select
+                value={rule.afterAction}
+                onChange={(e) =>
+                  updateRule(idx, { afterAction: e.target.value })
+                }
+                aria-label={`${rule.label} after download action`}
+                className="av-input h-8 px-2.5 text-[11px]"
+              >
+                <option value="none">After download: Do nothing</option>
+                <option value="open">After download: Open file</option>
+                <option value="open_folder">After download: Open folder</option>
+                <option value="open_with">After download: Open with app below</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <input
+                type="text"
+                placeholder="System default application"
+                value={rule.appPath}
+                onChange={(e) => updateRule(idx, { appPath: e.target.value })}
+                className="av-input h-9 min-w-[180px] flex-1 px-3 text-[11.5px]"
+              />
+              <button
+                type="button"
+                onClick={() => void handleBrowseApp(idx)}
+                className="av-btn-secondary h-9 shrink-0 px-3 text-[11px]"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Browse…
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateRule(idx, { appPath: "", afterAction: "none" })
+                }
+                title="Reset to system default"
+                className="av-btn-secondary h-9 shrink-0 px-2.5 text-[11px]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="av-btn-primary h-9 px-4 text-xs"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Saving…" : "Save File Handling"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function InstagramSettingsPanel({
+  settings,
+  onSave,
+  onStatus,
+  onError,
+}: ExtraPanelProps) {
+  const [defaultDir, setDefaultDir] = useState(
+    settings.instagramDefaultDir ?? ""
+  );
+  const [quality, setQuality] = useState(
+    settings.instagramPreferredQuality || "best"
+  );
+  const [autoSubfolder, setAutoSubfolder] = useState(
+    settings.instagramAutoSubfolder ?? false
+  );
+  const [saving, setSaving] = useState(false);
+
+  const handleBrowse = async () => {
+    try {
+      const picked = await api.pickFolder(defaultDir || undefined);
+      if (picked) {
+        const validated = await api.validateWritableDir(picked);
+        setDefaultDir(validated);
+        onStatus(`Selected writable folder: ${validated}`);
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleResetDir = async () => {
+    try {
+      const base = await api.defaultDownloadDir();
+      setDefaultDir(base);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      let validatedDir = defaultDir.trim();
+      if (validatedDir) {
+        validatedDir = await api.validateWritableDir(validatedDir);
+      }
+      await onSave({
+        instagramDefaultDir: validatedDir,
+        instagramPreferredQuality: quality,
+        instagramAutoSubfolder: autoSubfolder,
+      });
+      setDefaultDir(validatedDir);
+      onStatus("Instagram downloader preferences saved.");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#09090C] text-white">
+          <Instagram className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-white">
+            Instagram Downloader
+          </h2>
+          <p className="text-[11px] text-zinc-400">
+            Configure defaults for publicly accessible Reels, videos, images, and carousel posts.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <label className="block space-y-1.5 text-zinc-300">
+          <span>Default Instagram Save Folder (optional)</span>
+          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+            <input
+              type="text"
+              placeholder="Uses Videos / Images category folder by default"
+              value={defaultDir}
+              onChange={(e) => setDefaultDir(e.target.value)}
+              className="av-input h-10 min-w-[200px] flex-1 px-3.5"
+            />
+            <button
+              type="button"
+              onClick={() => void handleBrowse()}
+              className="av-btn-secondary h-10 shrink-0 px-3.5 text-xs"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              Browse…
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResetDir()}
+              title="Reset to default folder"
+              className="av-btn-secondary h-10 shrink-0 px-3 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </label>
+
+        <label className="block space-y-1.5 text-zinc-300">
+          <span>Preferred Media Quality</span>
+          <select
+            value={quality}
+            onChange={(e) => setQuality(e.target.value)}
+            className="av-input h-10 w-full max-w-xs px-3"
+          >
+            <option value="best">Best available (Original)</option>
+            <option value="1080p">1080p Full HD</option>
+            <option value="720p">720p HD</option>
+            <option value="audio">Audio only</option>
+          </select>
+        </label>
+
+        <SettingToggleRow
+          title="Save carousel posts into a subfolder"
+          desc="Organize multi-item carousel downloads into their own folder"
+          checked={autoSubfolder}
+          onChange={setAutoSubfolder}
+        />
+      </div>
+
+      <div className="rounded-xl border border-white/[0.06] bg-[#09090C] p-3.5 text-[11px] text-zinc-400">
+        Only publicly accessible Instagram posts, Reels, and carousels are supported. Private accounts, login-gated content, and DRM-protected media are not bypassed.
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="av-btn-primary h-9 px-4 text-xs"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Saving…" : "Save Instagram Preferences"}
         </button>
       </div>
     </form>

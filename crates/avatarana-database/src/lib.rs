@@ -115,6 +115,12 @@ impl Database {
                 "programs",
                 &["exe", "msi", "msix", "appimage", "deb", "rpm", "dmg", "pkg"],
             ),
+            (
+                "cat-images",
+                "Images",
+                "images",
+                &["png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "ico"],
+            ),
             ("cat-other", "Other", "other", &[]),
         ];
 
@@ -307,6 +313,11 @@ impl Database {
         set_opt!(silent_mode);
         set_opt!(auto_cleanup_history_days);
         set_opt!(log_level);
+        set_opt!(language);
+        set_opt!(file_handlers);
+        set_opt!(instagram_default_dir);
+        set_opt!(instagram_preferred_quality);
+        set_opt!(instagram_auto_subfolder);
 
         let json = serde_json::to_string(&current).map_err(ser_err)?;
         let now = Utc::now().to_rfc3339();

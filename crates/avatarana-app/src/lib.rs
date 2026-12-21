@@ -21,6 +21,7 @@ use avatarana_domain::{
 use avatarana_engine::DownloadEngine;
 use avatarana_http::HttpClient;
 use avatarana_media::{ensure_no_drm, ExternalMediaAdapter, FfmpegAdapter, YtDlpAdapter};
+pub use avatarana_media::{is_instagram_media_url, resolve_tool_binary};
 use avatarana_plugin::{install_plugin, run_plugin_hook};
 use avatarana_remote::create_api_token;
 use avatarana_security::{sanitize_filename, validate_output_dir};

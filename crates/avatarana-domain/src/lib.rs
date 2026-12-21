@@ -820,6 +820,77 @@ fn default_log_level() -> String {
     "info".into()
 }
 
+fn default_language() -> String {
+    "en".into()
+}
+
+fn default_instagram_quality() -> String {
+    "best".into()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileHandlerRule {
+    pub category: String,
+    pub label: String,
+    pub extensions: String,
+    #[serde(default)]
+    pub app_path: String,
+    #[serde(default = "default_after_action")]
+    pub after_action: String,
+}
+
+fn default_after_action() -> String {
+    "none".into()
+}
+
+pub fn default_file_handlers() -> Vec<FileHandlerRule> {
+    vec![
+        FileHandlerRule {
+            category: "video".into(),
+            label: "Video".into(),
+            extensions: "mp4,mkv,avi,mov,webm".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+        FileHandlerRule {
+            category: "audio".into(),
+            label: "Audio".into(),
+            extensions: "mp3,wav,flac,aac,m4a".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+        FileHandlerRule {
+            category: "documents".into(),
+            label: "Documents".into(),
+            extensions: "pdf,doc,docx,txt,xls,xlsx,ppt,pptx".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+        FileHandlerRule {
+            category: "images".into(),
+            label: "Images".into(),
+            extensions: "png,jpg,jpeg,webp,svg".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+        FileHandlerRule {
+            category: "archives".into(),
+            label: "Archives".into(),
+            extensions: "zip,rar,7z,tar,gz".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+        FileHandlerRule {
+            category: "software".into(),
+            label: "Software".into(),
+            extensions: "exe,msi,apk,dmg,deb,appimage".into(),
+            app_path: String::new(),
+            after_action: "none".into(),
+        },
+    ]
+}
+
 fn default_post_queue_action() -> String {
     "none".into()
 }
@@ -996,6 +1067,18 @@ pub struct AppSettings {
     pub auto_cleanup_history_days: u32,
     #[serde(default = "default_log_level")]
     pub log_level: String,
+
+    // General / File Handling / Instagram Downloader
+    #[serde(default = "default_language")]
+    pub language: String,
+    #[serde(default = "default_file_handlers")]
+    pub file_handlers: Vec<FileHandlerRule>,
+    #[serde(default)]
+    pub instagram_default_dir: String,
+    #[serde(default = "default_instagram_quality")]
+    pub instagram_preferred_quality: String,
+    #[serde(default)]
+    pub instagram_auto_subfolder: bool,
 }
 
 impl Default for AppSettings {
@@ -1083,6 +1166,12 @@ impl Default for AppSettings {
 
             auto_cleanup_history_days: 0,
             log_level: default_log_level(),
+
+            language: default_language(),
+            file_handlers: default_file_handlers(),
+            instagram_default_dir: String::new(),
+            instagram_preferred_quality: default_instagram_quality(),
+            instagram_auto_subfolder: false,
         }
     }
 }
@@ -1198,6 +1287,12 @@ pub struct UpdateSettingsRequest {
 
     pub auto_cleanup_history_days: Option<u32>,
     pub log_level: Option<String>,
+
+    pub language: Option<String>,
+    pub file_handlers: Option<Vec<FileHandlerRule>>,
+    pub instagram_default_dir: Option<String>,
+    pub instagram_preferred_quality: Option<String>,
+    pub instagram_auto_subfolder: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

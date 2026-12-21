@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Download as DownloadIcon, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Download as DownloadIcon, FolderOpen, X } from "lucide-react";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/tauri";
 import type {
@@ -249,13 +249,50 @@ export function AddDownloadModal({
                 <label className="mb-1 block text-[11px] text-zinc-400">
                   Custom Save Folder (optional)
                 </label>
-                <input
-                  type="text"
-                  placeholder="Default download directory"
-                  value={outputDir}
-                  onChange={(e) => setOutputDir(e.target.value)}
-                  className="w-full rounded-lg border border-white/[0.10] bg-[#09090C] px-3 py-2 text-zinc-100 outline-none focus:border-white/45"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Default download directory"
+                    value={outputDir}
+                    onChange={(e) => setOutputDir(e.target.value)}
+                    className="flex-1 rounded-lg border border-white/[0.10] bg-[#09090C] px-3 py-2 text-zinc-100 outline-none focus:border-white/45"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void api
+                        .pickFolder(outputDir || undefined)
+                        .then((picked) => {
+                          if (picked) {
+                            void api
+                              .validateWritableDir(picked)
+                              .then((validated) => {
+                                setOutputDir(validated);
+                                setError(null);
+                              })
+                              .catch((err) =>
+                                setError(
+                                  typeof err === "object" && err && "message" in err
+                                    ? String((err as { message: unknown }).message)
+                                    : String(err)
+                                )
+                              );
+                          }
+                        })
+                        .catch((err) =>
+                          setError(
+                            typeof err === "object" && err && "message" in err
+                              ? String((err as { message: unknown }).message)
+                              : String(err)
+                          )
+                        );
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#16161C] px-3 py-2 text-[11px] font-medium text-zinc-200 transition hover:border-white/35 hover:text-white"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Browse…
+                  </button>
+                </div>
               </div>
 
               <div>

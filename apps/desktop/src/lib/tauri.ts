@@ -20,6 +20,7 @@ import type {
   HfModelFile,
   HfModelInfo,
   IncomingDownloadPrompt,
+  InstagramMediaItem,
   LiveDownloadEvent,
   MediaAsset,
   PluginCapability,
@@ -72,6 +73,17 @@ export const api = {
   importSettingsJson: (rawJson: string) =>
     invoke<AppSettings>("import_settings_json", { rawJson }),
   openLogsFolder: () => invoke<void>("open_logs_folder"),
+  defaultDownloadDir: () => invoke<string>("default_download_dir"),
+  validateWritableDir: (path: string) =>
+    invoke<string>("validate_writable_dir", { path }),
+  pickExecutable: (initialPath?: string) =>
+    invoke<string | null>("pick_executable", {
+      initialPath: initialPath ?? null,
+    }),
+  openFileWith: (path: string, appPath?: string) =>
+    invoke<void>("open_file_with", { path, appPath: appPath ?? null }),
+  inspectInstagramUrl: (url: string) =>
+    invoke<InstagramMediaItem[]>("inspect_instagram_url", { url }),
   getSettings: () => invoke<AppSettings>("get_settings"),
   updateSettings: (request: UpdateSettingsRequest) =>
     invoke<AppSettings>("update_settings", { request }),

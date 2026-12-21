@@ -259,6 +259,330 @@ fn open_logs_folder() -> Result<(), CommandError> {
 }
 
 #[tauri::command]
+fn default_download_dir() -> String {
+    AvataranaPaths::system_default(None)
+        .default_download_dir
+        .to_string_lossy()
+        .to_string()
+}
+
+#[tauri::command]
+fn validate_writable_dir(path: String) -> Result<String, CommandError> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err(CommandError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Folder path cannot be empty.".into(),
+        });
+    }
+    let dir = PathBuf::from(trimmed);
+    std::fs::create_dir_all(&dir).map_err(|e| CommandError {
+        code: "STORAGE_ERROR".into(),
+        message: format!("Cannot access or create folder '{}': {e}", dir.display()),
+    })?;
+    let probe = dir.join(format!(".avatarana-write-test-{}", Uuid::new_v4()));
+    std::fs::write(&probe, b"ok").map_err(|e| CommandError {
+        code: "STORAGE_ERROR".into(),
+        message: format!("Folder '{}' is not writable: {e}", dir.display()),
+    })?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+async fn pick_executable(initial_path: Option<String>) -> Result<Option<String>, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = "Add-Type -AssemblyName System.Windows.Forms; \
+                $d = New-Object System.Windows.Forms.OpenFileDialog; \
+                $d.Title = 'Select Application'; \
+                $d.Filter = 'Applications (*.exe;*.cmd;*.bat)|*.exe;*.cmd;*.bat|All files (*.*)|*.*'; \
+                if ($env:AV_INIT_APP -and (Test-Path $env:AV_INIT_APP)) { $d.InitialDirectory = Split-Path -Parent $env:AV_INIT_APP }; \
+                if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }";
+            let mut cmd = std::process::Command::new("powershell");
+            cmd.args(["-NoProfile", "-STA", "-Command", script])
+                .creation_flags(CREATE_NO_WINDOW);
+            if let Some(p) = initial_path.filter(|s| !s.trim().is_empty()) {
+                cmd.env("AV_INIT_APP", p);
+            }
+            let out = cmd.output().map_err(|e| CommandError {
+                code: "STORAGE_ERROR".into(),
+                message: format!("failed opening application picker: {e}"),
+            })?;
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok((!path.is_empty()).then_some(path));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let _ = initial_path;
+            let out = std::process::Command::new("osascript")
+                .args([
+                    "-e",
+                    "POSIX path of (choose file with prompt \"Select Application\")",
+                ])
+                .output()
+                .map_err(|e| CommandError {
+                    code: "STORAGE_ERROR".into(),
+                    message: format!("failed opening application picker: {e}"),
+                })?;
+            if !out.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok((!path.is_empty()).then_some(path));
+        }
+        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+        {
+            let _ = initial_path;
+            let out = std::process::Command::new("zenity")
+                .args(["--file-selection", "--title=Select Application"])
+                .output();
+            if let Ok(o) = out {
+                if o.status.success() {
+                    let path = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                    if !path.is_empty() {
+                        return Ok(Some(path));
+                    }
+                }
+                return Ok(None);
+            }
+            let out2 = std::process::Command::new("kdialog")
+                .args(["--getopenfilename", "."])
+                .output()
+                .map_err(|e| CommandError {
+                    code: "STORAGE_ERROR".into(),
+                    message: format!("no file picker found (install zenity or kdialog): {e}"),
+                })?;
+            if !out2.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&out2.stdout).trim().to_string();
+            Ok((!path.is_empty()).then_some(path))
+        }
+    })
+    .await
+    .map_err(|e| CommandError {
+        code: "INTERNAL_ERROR".into(),
+        message: format!("application picker task failed: {e}"),
+    })?
+}
+
+#[tauri::command]
+fn open_file_with(path: String, app_path: Option<String>) -> Result<(), CommandError> {
+    let target = PathBuf::from(path.trim());
+    if !target.exists() {
+        return Err(CommandError {
+            code: "NOT_FOUND".into(),
+            message: format!("File not found: {}", target.display()),
+        });
+    }
+    let custom = app_path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    if let Some(exe) = custom {
+        let exe_path = PathBuf::from(&exe);
+        if !exe_path.exists() {
+            return Err(CommandError {
+                code: "NOT_FOUND".into(),
+                message: format!("Configured application not found: {}", exe_path.display()),
+            });
+        }
+        #[cfg(target_os = "macos")]
+        {
+            if exe_path.extension().and_then(|e| e.to_str()) == Some("app") {
+                std::process::Command::new("open")
+                    .args(["-a", &exe])
+                    .arg(&target)
+                    .spawn()
+                    .map_err(|e| CommandError {
+                        code: "INTERNAL_ERROR".into(),
+                        message: format!("failed launching application: {e}"),
+                    })?;
+                return Ok(());
+            }
+        }
+        std::process::Command::new(&exe_path)
+            .arg(&target)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "INTERNAL_ERROR".into(),
+                message: format!("failed launching '{}': {e}", exe_path.display()),
+            })?;
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(&target)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "INTERNAL_ERROR".into(),
+                message: format!("failed opening file: {e}"),
+            })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "INTERNAL_ERROR".into(),
+                message: format!("failed opening file: {e}"),
+            })?;
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| CommandError {
+                code: "INTERNAL_ERROR".into(),
+                message: format!("failed opening file: {e}"),
+            })?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstagramMediaItem {
+    pub index: usize,
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub url: String,
+    pub thumbnail: Option<String>,
+    pub duration_secs: Option<f64>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub ext: Option<String>,
+}
+
+#[tauri::command]
+async fn inspect_instagram_url(url: String) -> Result<Vec<InstagramMediaItem>, CommandError> {
+    let trimmed = url.trim().to_string();
+    if !avatarana_app::is_instagram_media_url(&trimmed) {
+        return Err(CommandError {
+            code: "VALIDATION_ERROR".into(),
+            message: "Enter a valid public Instagram Reel or post URL (instagram.com/reel/... or instagram.com/p/...).".into(),
+        });
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(ytdlp) = avatarana_app::resolve_tool_binary("yt-dlp", "--version") else {
+            return Err(CommandError {
+                code: "TOOL_MISSING".into(),
+                message: "HD Media Engine (yt-dlp) is not installed. Enable it in Settings → Media Capture.".into(),
+            });
+        };
+        let mut cmd = std::process::Command::new(ytdlp);
+        cmd.args([
+            "--dump-json",
+            "--yes-playlist",
+            "--no-warnings",
+            "--no-check-formats",
+            &trimmed,
+        ])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| CommandError {
+            code: "INTERNAL_ERROR".into(),
+            message: format!("failed running media extractor: {e}"),
+        })?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let lower = stderr.to_ascii_lowercase();
+            let message = if lower.contains("login")
+                || lower.contains("private")
+                || lower.contains("cookies")
+                || lower.contains("rate-limit")
+                || lower.contains("unauthorized")
+            {
+                "This Instagram post is private, requires login, or is temporarily unavailable. Only publicly accessible posts are supported.".into()
+            } else if stderr.is_empty() {
+                "Could not retrieve media metadata from Instagram.".into()
+            } else {
+                stderr.lines().last().unwrap_or(&stderr).to_string()
+            };
+            return Err(CommandError {
+                code: "MEDIA_ERROR".into(),
+                message,
+            });
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let mut items = Vec::new();
+        for (i, line) in stdout.lines().filter(|l| !l.trim().is_empty()).enumerate() {
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+                continue;
+            };
+            let vcodec = v.get("vcodec").and_then(|x| x.as_str()).unwrap_or("");
+            let ext = v.get("ext").and_then(|x| x.as_str()).map(|s| s.to_string());
+            let ext_lower = ext.as_deref().unwrap_or("").to_ascii_lowercase();
+            let is_image = vcodec == "none"
+                && matches!(ext_lower.as_str(), "jpg" | "jpeg" | "png" | "webp");
+            let item_url = v
+                .get("url")
+                .and_then(|x| x.as_str())
+                .or_else(|| v.get("webpage_url").and_then(|x| x.as_str()))
+                .unwrap_or(&trimmed)
+                .to_string();
+            let id = v
+                .get("id")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("ig-{}", i + 1));
+            let title = v
+                .get("title")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("Instagram item {}", i + 1));
+            let thumbnail = v
+                .get("thumbnail")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string());
+            let duration_secs = v.get("duration").and_then(|x| x.as_f64());
+            let width = v.get("width").and_then(|x| x.as_u64()).map(|n| n as u32);
+            let height = v.get("height").and_then(|x| x.as_u64()).map(|n| n as u32);
+            items.push(InstagramMediaItem {
+                index: i + 1,
+                id,
+                title,
+                kind: if is_image { "image".into() } else { "video".into() },
+                url: item_url,
+                thumbnail,
+                duration_secs,
+                width,
+                height,
+                ext,
+            });
+        }
+        if items.is_empty() {
+            return Err(CommandError {
+                code: "MEDIA_ERROR".into(),
+                message: "No downloadable public media items were found at that Instagram URL.".into(),
+            });
+        }
+        Ok(items)
+    })
+    .await
+    .map_err(|e| CommandError {
+        code: "INTERNAL_ERROR".into(),
+        message: format!("Instagram inspect task failed: {e}"),
+    })?
+}
+
+#[tauri::command]
 async fn pick_folder(initial_dir: Option<String>) -> Result<Option<String>, CommandError> {
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "windows")]
@@ -1294,6 +1618,11 @@ pub fn run() {
             export_settings_json,
             import_settings_json,
             open_logs_folder,
+            default_download_dir,
+            validate_writable_dir,
+            pick_executable,
+            open_file_with,
+            inspect_instagram_url,
             pick_folder,
             save_temp_torrent,
             get_settings,

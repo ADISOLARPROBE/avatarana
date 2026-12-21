@@ -1,6 +1,20 @@
 import { useState } from "react";
-import { Download, Film, Music, Scissors, Search, ShieldAlert, X } from "lucide-react";
-import type { MediaAsset } from "../types";
+import {
+  CheckSquare,
+  Download,
+  Film,
+  FolderOpen,
+  Image as ImageIcon,
+  Instagram,
+  Music,
+  Scissors,
+  Search,
+  ShieldAlert,
+  Square,
+  X,
+} from "lucide-react";
+import { api } from "../lib/tauri";
+import type { InstagramMediaItem, MediaAsset } from "../types";
 
 function parseTimecodeSeconds(raw: string): number | null {
   const t = raw.trim();
@@ -347,6 +361,306 @@ export function MediaGrabberView({
           <p className="mt-1 max-w-md text-xs text-zinc-500">
             Paste a link above or play any video in your connected browser and click the floating Download button.
           </p>
+        </div>
+      )}
+
+      <InstagramDownloaderSection />
+    </div>
+  );
+}
+
+function InstagramDownloaderSection() {
+  const [rawUrls, setRawUrls] = useState("");
+  const [destDir, setDestDir] = useState("");
+  const [inspecting, setInspecting] = useState(false);
+  const [queuing, setQueuing] = useState(false);
+  const [items, setItems] = useState<InstagramMediaItem[]>([]);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [igError, setIgError] = useState<string | null>(null);
+  const [igMsg, setIgMsg] = useState<string | null>(null);
+
+  const itemKey = (it: InstagramMediaItem, idx: number) => `${it.id}-${idx}`;
+
+  const handleInspect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const urls = rawUrls
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (urls.length === 0) return;
+
+    setIgError(null);
+    setIgMsg(null);
+    setInspecting(true);
+    try {
+      const collected: InstagramMediaItem[] = [];
+      const errors: string[] = [];
+      for (const u of urls) {
+        try {
+          const found = await api.inspectInstagramUrl(u);
+          collected.push(...found);
+        } catch (err: unknown) {
+          const msg =
+            typeof err === "object" && err && "message" in err
+              ? String((err as { message: unknown }).message)
+              : String(err);
+          errors.push(`${u}: ${msg}`);
+        }
+      }
+      setItems(collected);
+      const sel: Record<string, boolean> = {};
+      collected.forEach((it, idx) => {
+        sel[itemKey(it, idx)] = true;
+      });
+      setSelected(sel);
+      if (errors.length > 0) {
+        setIgError(errors.join(" | "));
+      }
+      if (collected.length > 0) {
+        setIgMsg(`Found ${collected.length} public media item(s).`);
+      }
+    } finally {
+      setInspecting(false);
+    }
+  };
+
+  const handleBrowseDest = async () => {
+    try {
+      const picked = await api.pickFolder(destDir || undefined);
+      if (picked) {
+        const validated = await api.validateWritableDir(picked);
+        setDestDir(validated);
+        setIgError(null);
+      }
+    } catch (err: unknown) {
+      setIgError(
+        typeof err === "object" && err && "message" in err
+          ? String((err as { message: unknown }).message)
+          : String(err)
+      );
+    }
+  };
+
+  const selectedItems = items.filter((it, idx) => selected[itemKey(it, idx)]);
+
+  const handleQueueSelected = async () => {
+    if (selectedItems.length === 0) return;
+    setIgError(null);
+    setIgMsg(null);
+    setQueuing(true);
+    try {
+      let targetDir = destDir.trim();
+      if (targetDir) {
+        targetDir = await api.validateWritableDir(targetDir);
+      }
+      let queued = 0;
+      const errors: string[] = [];
+      for (const it of selectedItems) {
+        try {
+          const ext = it.ext || (it.kind === "image" ? "jpg" : "mp4");
+          const safeTitle = it.title
+            .replace(/[\\/:*?"<>|]/g, "_")
+            .trim()
+            .slice(0, 60);
+          await api.addDownload({
+            url: it.url,
+            fileName: safeTitle ? `${safeTitle}.${ext}` : undefined,
+            outputDir: targetDir || undefined,
+            categoryId: it.kind === "image" ? "cat-images" : "cat-videos",
+            startImmediately: true,
+          });
+          queued += 1;
+        } catch (err: unknown) {
+          const msg =
+            typeof err === "object" && err && "message" in err
+              ? String((err as { message: unknown }).message)
+              : String(err);
+          errors.push(`${it.title}: ${msg}`);
+        }
+      }
+      if (queued > 0) {
+        setIgMsg(
+          `Added ${queued} Instagram item(s) to the download queue. Check Downloads for live progress.`
+        );
+      }
+      if (errors.length > 0) {
+        setIgError(errors.join(" | "));
+      }
+    } finally {
+      setQueuing(false);
+    }
+  };
+
+  const toggleAll = (checked: boolean) => {
+    const next: Record<string, boolean> = {};
+    items.forEach((it, idx) => {
+      next[itemKey(it, idx)] = checked;
+    });
+    setSelected(next);
+  };
+
+  return (
+    <div className="av-card space-y-4 p-5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="av-icon-box h-8 w-8 rounded-xl text-white">
+            <Instagram className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-white">
+              Instagram Downloader
+            </h3>
+            <p className="text-[11px] text-zinc-400">
+              Inspect public Reels, posts, images, and carousels. Paste one or more URLs (one per line for batch).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={handleInspect} className="space-y-3">
+        <textarea
+          rows={2}
+          value={rawUrls}
+          onChange={(e) => setRawUrls(e.target.value)}
+          placeholder="https://www.instagram.com/reel/...&#10;https://www.instagram.com/p/..."
+          className="av-input w-full px-3.5 py-2.5 font-mono text-[11px]"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={destDir}
+            onChange={(e) => setDestDir(e.target.value)}
+            placeholder="Destination folder (default category folder)"
+            className="av-input h-9 min-w-[200px] flex-1 px-3 text-[11px]"
+          />
+          <button
+            type="button"
+            onClick={() => void handleBrowseDest()}
+            className="av-btn-secondary h-9 shrink-0 px-3 text-[11px]"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            Browse…
+          </button>
+          <button
+            type="submit"
+            disabled={inspecting || !rawUrls.trim()}
+            className="av-btn-primary h-9 shrink-0 px-4 text-[11px] disabled:opacity-60"
+          >
+            <Search className="h-3.5 w-3.5" />
+            {inspecting ? "Inspecting…" : "Inspect Instagram"}
+          </button>
+        </div>
+      </form>
+
+      {igError && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-rose-200">
+          {igError}
+        </div>
+      )}
+      {igMsg && (
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-emerald-200">
+          {igMsg}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleAll(true)}
+                className="av-btn-secondary h-7 px-2.5 text-[10.5px]"
+              >
+                <CheckSquare className="h-3 w-3" />
+                Select All
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleAll(false)}
+                className="av-btn-secondary h-7 px-2.5 text-[10.5px]"
+              >
+                <Square className="h-3 w-3" />
+                Clear
+              </button>
+              <span className="text-[11px] text-zinc-400">
+                {selectedItems.length} of {items.length} selected
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={queuing || selectedItems.length === 0}
+              onClick={() => void handleQueueSelected()}
+              className="av-btn-primary h-8 px-4 text-[11px] disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {queuing
+                ? "Adding…"
+                : `Queue Selected (${selectedItems.length})`}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((it, idx) => {
+              const key = itemKey(it, idx);
+              const checked = !!selected[key];
+              return (
+                <label
+                  key={key}
+                  className={`flex cursor-pointer gap-3 rounded-xl border p-2.5 transition ${
+                    checked
+                      ? "border-white/35 bg-white/[0.05]"
+                      : "border-white/[0.07] bg-[#09090C] opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setSelected((prev) => ({
+                        ...prev,
+                        [key]: e.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 shrink-0 accent-white"
+                  />
+                  {it.thumbnail ? (
+                    <img
+                      src={it.thumbnail}
+                      alt={it.title}
+                      className="h-14 w-14 shrink-0 rounded-lg border border-white/[0.08] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#14141A] text-zinc-400">
+                      {it.kind === "image" ? (
+                        <ImageIcon className="h-5 w-5" />
+                      ) : (
+                        <Film className="h-5 w-5" />
+                      )}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium text-white">
+                      {it.title}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-zinc-400">
+                      <span className="rounded bg-white/[0.08] px-1.5 py-0.5 uppercase text-zinc-200">
+                        {it.kind}
+                      </span>
+                      {it.width && it.height && (
+                        <span>
+                          {it.width}×{it.height}
+                        </span>
+                      )}
+                      {it.durationSecs && (
+                        <span>{formatDuration(Math.round(it.durationSecs))}</span>
+                      )}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

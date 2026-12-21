@@ -379,6 +379,34 @@ export interface AppSettings {
   // Advanced & Maintenance
   autoCleanupHistoryDays: number;
   logLevel: string;
+
+  // General / File Handling / Instagram Downloader
+  language: string;
+  fileHandlers: FileHandlerRule[];
+  instagramDefaultDir: string;
+  instagramPreferredQuality: string;
+  instagramAutoSubfolder: boolean;
+}
+
+export interface FileHandlerRule {
+  category: string;
+  label: string;
+  extensions: string;
+  appPath: string;
+  afterAction: string;
+}
+
+export interface InstagramMediaItem {
+  index: number;
+  id: string;
+  title: string;
+  kind: "video" | "image" | string;
+  url: string;
+  thumbnail: string | null;
+  durationSecs: number | null;
+  width: number | null;
+  height: number | null;
+  ext: string | null;
 }
 
 export interface ApplicationStatus {
@@ -499,6 +527,12 @@ export interface UpdateSettingsRequest {
 
   autoCleanupHistoryDays?: number;
   logLevel?: string;
+
+  language?: string;
+  fileHandlers?: FileHandlerRule[];
+  instagramDefaultDir?: string;
+  instagramPreferredQuality?: string;
+  instagramAutoSubfolder?: boolean;
 }
 
 export interface ZipEntryInfo {
