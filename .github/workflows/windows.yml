@@ -51,7 +51,9 @@ jobs:
           pnpm run build
 
       - name: Build release binaries
-        run: cargo build --release -p avatarana-desktop -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server
+        run: |
+          cargo build --release -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server
+          cargo build --release -p avatarana-desktop
 
       - name: Package Windows installer bundle & setup.exe
         shell: pwsh
