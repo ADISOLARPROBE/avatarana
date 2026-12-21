@@ -53,7 +53,7 @@ jobs:
             "$h  $($_.Name)"
           } | Set-Content -Path SHA256SUMS.txt -Encoding ascii
           Pop-Location
-      - name: Package macOS bundle
+      - name: Package macOS bundle & DMG
         if: matrix.os == 'macos-latest'
         shell: bash
         run: |
@@ -61,14 +61,19 @@ jobs:
           ./packaging/macos/build-macos-package.sh 0.1.0
           mkdir -p dist-artifacts
           cp target/release/bundle/macos/*.zip dist-artifacts/
-          cp target/release/bundle/macos/SHA256SUMS.txt dist-artifacts/
-      - name: Package Linux artifacts
+          (cd apps/desktop && npx --yes @tauri-apps/cli@2 build --bundles dmg --no-sign) || true
+          cp target/release/bundle/dmg/*.dmg dist-artifacts/ 2>/dev/null || true
+          (cd dist-artifacts && shasum -a 256 * > SHA256SUMS.txt)
+      - name: Package Linux DEB, AppImage & binaries
         if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           mkdir -p dist-artifacts
+          (cd apps/desktop && npx --yes @tauri-apps/cli@2 build --bundles deb,appimage) || true
+          cp target/release/bundle/deb/*.deb dist-artifacts/ 2>/dev/null || true
+          cp target/release/bundle/appimage/*.AppImage dist-artifacts/ 2>/dev/null || true
           cp target/release/avatarana* dist-artifacts/ 2>/dev/null || true
-          cd dist-artifacts && sha256sum * > SHA256SUMS.txt
+          (cd dist-artifacts && sha256sum * > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: avatarana-${{ matrix.os }}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "resources": {
+      "../../../target/release/avatarana-native-host": "avatarana-native-host",
+      "../../../target/release/avatarana": "avatarana",
+      "../../../browser-extensions": "browser-extensions"
+    }
+  }
+}
