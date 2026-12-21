@@ -1,0 +1,54 @@
+# Maintainer: Avatarana Contributors <https://github.com/ADISOLARPROBE/avatarana>
+pkgname=avatarana
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Fast, modern, open-source download manager built with Rust, Tauri 2, and React"
+arch=('x86_64')
+url="https://github.com/ADISOLARPROBE/avatarana"
+license=('MIT' 'Apache-2.0')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl')
+makedepends=('rust' 'cargo' 'nodejs' 'pnpm' 'pkgconf')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ADISOLARPROBE/avatarana/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+  pnpm --dir apps/desktop install --frozen-lockfile || pnpm --dir apps/desktop install
+}
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  pnpm --dir apps/desktop run build
+  cargo build --release --locked \
+    -p avatarana-desktop \
+    -p avatarana-native-host \
+    -p avatarana-cli \
+    -p avatarana-remote-server
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  install -Dm755 "target/release/avatarana-desktop" "$pkgdir/usr/bin/avatarana-desktop"
+  install -Dm755 "target/release/avatarana-native-host" "$pkgdir/usr/bin/avatarana-native-host"
+  install -Dm755 "target/release/avatarana" "$pkgdir/usr/bin/avatarana"
+  install -Dm755 "target/release/avatarana-remote-server" "$pkgdir/usr/bin/avatarana-remote-server"
+
+  install -d "$pkgdir/usr/share/avatarana/browser-extensions"
+  cp -r browser-extensions/* "$pkgdir/usr/share/avatarana/browser-extensions/"
+
+  install -Dm644 "apps/desktop/src-tauri/icons/128x128.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/avatarana.png"
+  install -Dm644 "LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  install -Dm644 "LICENSE-APACHE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/avatarana.desktop" <<EOF
+[Desktop Entry]
+Name=Avatarana
+Comment=Modern open-source multi-connection download manager
+Exec=avatarana-desktop
+Icon=avatarana
+Terminal=false
+Type=Application
+Categories=Network;FileTransfer;
+EOF
+}
