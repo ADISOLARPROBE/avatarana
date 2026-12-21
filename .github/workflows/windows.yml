@@ -1,0 +1,80 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.0)"
+        required: false
+        default: "0.1.0"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event.inputs.version }}" -ne "") {
+            "version=${{ github.event.inputs.version }}" >> $env:GITHUB_OUTPUT
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+            "version=$v" >> $env:GITHUB_OUTPUT
+          } else {
+            "version=0.1.0" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Build frontend
+        working-directory: apps/desktop
+        run: |
+          pnpm install
+          pnpm run build
+
+      - name: Build release binaries
+        run: cargo build --release -p avatarana-desktop -p avatarana-native-host -p avatarana-cli -p avatarana-remote-server
+
+      - name: Package Windows installer bundle & setup.exe
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          ./packaging/windows/build-windows-package.ps1 $version
+          New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
+          Copy-Item target/release/bundle/windows/Avatarana-*-windows-x64-installer.zip dist-artifacts/ -ErrorAction SilentlyContinue
+          Push-Location apps/desktop
+          npx --yes @tauri-apps/cli@2 build --bundles nsis --no-sign
+          Pop-Location
+          if (Test-Path target/release/bundle/nsis) {
+            Copy-Item target/release/bundle/nsis/*-setup.exe dist-artifacts/ -ErrorAction SilentlyContinue
+          }
+          Push-Location dist-artifacts
+          Get-ChildItem -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
+            $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Pop-Location
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Avatarana-Windows
+          path: dist-artifacts/
