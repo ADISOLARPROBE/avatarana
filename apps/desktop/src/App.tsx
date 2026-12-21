@@ -1201,6 +1201,7 @@ export function App() {
           {section === "settings" && settings && (
             <SettingsView
               settings={settings}
+              categories={categories}
               queues={queues}
               tokens={apiTokens}
               plugins={plugins}
@@ -1217,6 +1218,11 @@ export function App() {
               onSave={async (patch) => {
                 const updated = await api.updateSettings(patch);
                 setSettings(updated);
+                await refreshAll();
+              }}
+              onUpdateCategoryDir={async (categoryId, defaultDir) => {
+                await api.updateCategoryDir(categoryId, defaultDir);
+                await refreshAll();
               }}
               onOpenQueues={() =>
                 navigate({ section: "queues", view: statusView, categoryId: null })

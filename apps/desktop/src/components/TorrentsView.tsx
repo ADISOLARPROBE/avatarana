@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Magnet, Pause, Play, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { Magnet, Pause, Play, Trash2, Upload } from "lucide-react";
+import { api } from "../lib/tauri";
 import type { TorrentJob } from "../types";
 import { formatBytes, formatSpeed } from "../lib/format";
 
@@ -20,6 +22,75 @@ export function TorrentsView({
   const [sequential, setSequential] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const seqRef = useRef(sequential);
+  seqRef.current = sequential;
+
+  const extractErr = (err: unknown) =>
+    typeof err === "object" && err && "message" in err
+      ? String((err as { message: unknown }).message)
+      : String(err);
+
+  // Support native OS drag-and-drop of `.torrent` files onto the Tauri window.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    try {
+      const win = getCurrentWebviewWindow();
+      void win
+        .onDragDropEvent(async (event) => {
+          if (event.payload.type === "over" || event.payload.type === "enter") {
+            setDragging(true);
+          } else if (event.payload.type === "leave") {
+            setDragging(false);
+          } else if (event.payload.type === "drop") {
+            setDragging(false);
+            const torrentPaths = event.payload.paths.filter((p) =>
+              p.toLowerCase().endsWith(".torrent")
+            );
+            if (torrentPaths.length === 0) return;
+            setError(null);
+            setAdding(true);
+            try {
+              for (const p of torrentPaths) {
+                await onAdd(p, seqRef.current);
+              }
+            } catch (err) {
+              setError(extractErr(err));
+            } finally {
+              setAdding(false);
+            }
+          }
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    } catch {
+      // Running outside Tauri shell (browser preview).
+    }
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [onAdd]);
+
+  const handleTorrentFileObject = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".torrent")) {
+      setError("Please drop or choose a .torrent file.");
+      return;
+    }
+    setError(null);
+    setAdding(true);
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const savedPath = await api.saveTempTorrent(file.name, Array.from(buf));
+      await onAdd(savedPath, sequential);
+    } catch (err) {
+      setError(extractErr(err));
+    } finally {
+      setAdding(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,11 +100,7 @@ export function TorrentsView({
       await onAdd(source.trim(), sequential);
       setSource("");
     } catch (err: unknown) {
-      setError(
-        typeof err === "object" && err && "message" in err
-          ? String((err as { message: unknown }).message)
-          : String(err)
-      );
+      setError(extractErr(err));
     } finally {
       setAdding(false);
     }
@@ -52,9 +119,51 @@ export function TorrentsView({
           <div>
             <h2 className="text-sm font-semibold text-white">BitTorrent Transfers</h2>
             <p className="mt-0.5 text-zinc-400">
-              Add a magnet link or local `.torrent` file path to begin downloading.
+              Paste a magnet link, enter a path, or drag and drop a `.torrent` file below.
             </p>
           </div>
+        </div>
+
+        {/* Drag-and-drop .torrent zone */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            const f = e.dataTransfer.files?.[0];
+            if (f) void handleTorrentFileObject(f);
+          }}
+          onClick={() => fileInputRef.current?.click()}
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-7 text-center transition ${
+            dragging
+              ? "border-white bg-white/[0.08] text-white"
+              : "border-white/[0.15] bg-[#09090C] text-zinc-400 hover:border-white/35 hover:text-zinc-200"
+          }`}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".torrent"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleTorrentFileObject(f);
+              e.target.value = "";
+            }}
+          />
+          <div className="av-icon-box mb-2.5 h-10 w-10">
+            <Upload className="h-4 w-4" />
+          </div>
+          <p className="text-xs font-semibold text-white">
+            {dragging ? "Drop .torrent file to start download" : "Drag & drop .torrent file here"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            or click to browse from your computer
+          </p>
         </div>
 
         {error && (

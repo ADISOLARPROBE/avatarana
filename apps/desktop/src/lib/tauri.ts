@@ -58,6 +58,12 @@ export const api = {
   listCategories: () => invoke<Category[]>("list_categories"),
   createCategory: (request: CreateCategoryRequest) =>
     invoke<Category>("create_category", { request }),
+  updateCategoryDir: (categoryId: string, defaultDir: string) =>
+    invoke<Category>("update_category_dir", { categoryId, defaultDir }),
+  pickFolder: (initialDir?: string) =>
+    invoke<string | null>("pick_folder", { initialDir: initialDir ?? null }),
+  saveTempTorrent: (fileName: string, bytes: number[]) =>
+    invoke<string>("save_temp_torrent", { fileName, bytes }),
   getSettings: () => invoke<AppSettings>("get_settings"),
   updateSettings: (request: UpdateSettingsRequest) =>
     invoke<AppSettings>("update_settings", { request }),

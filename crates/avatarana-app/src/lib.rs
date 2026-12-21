@@ -254,9 +254,32 @@ impl AvataranaApp {
     ) -> Result<AppSettings, DomainError> {
         if let Some(ref dir) = req.default_output_dir {
             let validated = validate_output_dir(dir)?;
+            std::fs::create_dir_all(&validated).map_err(|e| {
+                DomainError::Storage(format!(
+                    "failed creating download folder '{}': {e}",
+                    validated.display()
+                ))
+            })?;
             req.default_output_dir = Some(validated.to_string_lossy().to_string());
         }
         self.engine.apply_settings_update(req).await
+    }
+
+    pub async fn update_category_dir(
+        &self,
+        category_id: &str,
+        default_dir: &str,
+    ) -> Result<Category, DomainError> {
+        let validated = validate_output_dir(default_dir)?;
+        std::fs::create_dir_all(&validated).map_err(|e| {
+            DomainError::Storage(format!(
+                "failed creating category folder '{}': {e}",
+                validated.display()
+            ))
+        })?;
+        self.db
+            .update_category_dir(category_id, &validated.to_string_lossy())
+            .await
     }
 
     pub async fn get_application_status(&self) -> Result<ApplicationStatus, DomainError> {

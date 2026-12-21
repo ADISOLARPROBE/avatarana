@@ -249,6 +249,7 @@ impl Database {
             if !old_output_dir.trim().is_empty() {
                 let old_base = Path::new(&old_output_dir);
                 let new_base = Path::new(&new_base_str);
+                let _ = std::fs::create_dir_all(new_base);
                 if let Ok(cats) = self.list_categories().await {
                     for cat in cats {
                         let cat_path = Path::new(&cat.default_dir);
@@ -258,6 +259,7 @@ impl Database {
                             } else {
                                 new_base.join(rel)
                             };
+                            let _ = std::fs::create_dir_all(&updated_dir);
                             let updated_str = updated_dir.to_string_lossy().to_string();
                             let _ = sqlx::query(
                                 "UPDATE categories SET default_dir = ? WHERE id = ?",
@@ -297,6 +299,25 @@ impl Database {
         .await
         .map_err(db_err)?;
         row.map(row_to_category).transpose()
+    }
+
+    pub async fn update_category_dir(
+        &self,
+        id: &str,
+        default_dir: &str,
+    ) -> Result<Category, DomainError> {
+        let updated = sqlx::query("UPDATE categories SET default_dir = ? WHERE id = ?")
+            .bind(default_dir)
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map_err(db_err)?;
+        if updated.rows_affected() == 0 {
+            return Err(DomainError::NotFound(format!("category '{id}' not found")));
+        }
+        self.get_category(id)
+            .await?
+            .ok_or_else(|| DomainError::NotFound(format!("category '{id}' not found")))
     }
 
     pub async fn create_category(

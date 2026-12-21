@@ -165,6 +165,124 @@ async fn create_category(
 }
 
 #[tauri::command]
+async fn update_category_dir(
+    state: State<'_, AppState>,
+    category_id: String,
+    default_dir: String,
+) -> Result<Category, CommandError> {
+    state
+        .app
+        .update_category_dir(&category_id, &default_dir)
+        .await
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+async fn pick_folder(initial_dir: Option<String>) -> Result<Option<String>, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = "Add-Type -AssemblyName System.Windows.Forms; \
+                $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+                $d.Description = 'Select Download Folder'; \
+                $d.ShowNewFolderButton = $true; \
+                if ($env:AV_INIT_DIR -and (Test-Path $env:AV_INIT_DIR)) { $d.SelectedPath = $env:AV_INIT_DIR }; \
+                if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }";
+            let mut cmd = std::process::Command::new("powershell");
+            cmd.args(["-NoProfile", "-STA", "-Command", script])
+                .creation_flags(CREATE_NO_WINDOW);
+            if let Some(dir) = initial_dir.filter(|s| !s.trim().is_empty()) {
+                cmd.env("AV_INIT_DIR", dir);
+            }
+            let out = cmd.output().map_err(|e| CommandError {
+                code: "STORAGE_ERROR".into(),
+                message: format!("failed opening folder picker: {e}"),
+            })?;
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok((!path.is_empty()).then_some(path));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let _ = initial_dir;
+            let out = std::process::Command::new("osascript")
+                .args(["-e", "POSIX path of (choose folder with prompt \"Select Download Folder\")"])
+                .output()
+                .map_err(|e| CommandError {
+                    code: "STORAGE_ERROR".into(),
+                    message: format!("failed opening folder picker: {e}"),
+                })?;
+            if !out.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok((!path.is_empty()).then_some(path));
+        }
+        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+        {
+            let _ = initial_dir;
+            let out = std::process::Command::new("zenity")
+                .args(["--file-selection", "--directory", "--title=Select Download Folder"])
+                .output();
+            if let Ok(o) = out {
+                if o.status.success() {
+                    let path = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                    if !path.is_empty() {
+                        return Ok(Some(path));
+                    }
+                }
+                return Ok(None);
+            }
+            let out2 = std::process::Command::new("kdialog")
+                .args(["--getexistingdirectory", "."])
+                .output()
+                .map_err(|e| CommandError {
+                    code: "STORAGE_ERROR".into(),
+                    message: format!("no folder picker found (install zenity or kdialog): {e}"),
+                })?;
+            if !out2.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&out2.stdout).trim().to_string();
+            Ok((!path.is_empty()).then_some(path))
+        }
+    })
+    .await
+    .map_err(|e| CommandError {
+        code: "INTERNAL_ERROR".into(),
+        message: format!("folder picker task failed: {e}"),
+    })?
+}
+
+#[tauri::command]
+async fn save_temp_torrent(file_name: String, bytes: Vec<u8>) -> Result<String, CommandError> {
+    if bytes.is_empty() || bytes.len() > 20 * 1024 * 1024 {
+        return Err(CommandError {
+            code: "VALIDATION_ERROR".into(),
+            message: "invalid .torrent file size".into(),
+        });
+    }
+    let safe_name = avatarana_security::sanitize_filename(&file_name, "dropped.torrent");
+    let final_name = if safe_name.to_ascii_lowercase().ends_with(".torrent") {
+        safe_name
+    } else {
+        format!("{safe_name}.torrent")
+    };
+    let dir = std::env::temp_dir().join("avatarana-torrents");
+    std::fs::create_dir_all(&dir).map_err(|e| CommandError {
+        code: "STORAGE_ERROR".into(),
+        message: format!("failed creating temp torrent dir: {e}"),
+    })?;
+    let path = dir.join(format!("{}-{final_name}", uuid::Uuid::new_v4()));
+    std::fs::write(&path, bytes).map_err(|e| CommandError {
+        code: "STORAGE_ERROR".into(),
+        message: format!("failed saving dropped torrent: {e}"),
+    })?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, CommandError> {
     state.app.get_settings().await.map_err(Into::into)
 }
@@ -1088,6 +1206,9 @@ pub fn run() {
             list_downloads,
             list_categories,
             create_category,
+            update_category_dir,
+            pick_folder,
+            save_temp_torrent,
             get_settings,
             update_settings,
             get_application_status,

@@ -24,6 +24,7 @@ import type {
   ApiTokenRecord,
   AppSettings,
   BrowserIntegrationReport,
+  Category,
   ConflictPolicy,
   CreatedApiToken,
   ExternalToolsStatus,
@@ -48,6 +49,7 @@ const DEFAULT_EXT_ID = "ahibigeaehglcmkelnhbafchppenbahp";
 
 export function SettingsView({
   settings,
+  categories,
   queues,
   tokens,
   plugins,
@@ -56,6 +58,7 @@ export function SettingsView({
   onToggleSound,
   onToggleClipboard,
   onSave,
+  onUpdateCategoryDir,
   onOpenQueues,
   onExportJson,
   onCreateToken,
@@ -65,6 +68,7 @@ export function SettingsView({
   onRemovePlugin,
 }: {
   settings: AppSettings;
+  categories: Category[];
   queues: Queue[];
   tokens: ApiTokenRecord[];
   plugins: PluginRecord[];
@@ -73,6 +77,7 @@ export function SettingsView({
   onToggleSound: (enabled: boolean) => void;
   onToggleClipboard: (enabled: boolean) => void;
   onSave: (patch: UpdateSettingsRequest) => Promise<void>;
+  onUpdateCategoryDir: (categoryId: string, defaultDir: string) => Promise<void>;
   onOpenQueues: () => void;
   onExportJson: () => Promise<void>;
   onCreateToken: (name: string, scopes: ApiScope[]) => Promise<CreatedApiToken>;
@@ -125,6 +130,10 @@ export function SettingsView({
   const [showMiniWindow, setShowMiniWindow] = useState(
     settings.showMiniWindow ?? true
   );
+  const [catDirs, setCatDirs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(categories.map((c) => [c.id, c.defaultDir]))
+  );
+  const [savingCatId, setSavingCatId] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -179,6 +188,10 @@ export function SettingsView({
     setPerformanceProfile(settings.performanceProfile ?? "balanced");
     setShowMiniWindow(settings.showMiniWindow ?? true);
   }, [settings]);
+
+  useEffect(() => {
+    setCatDirs(Object.fromEntries(categories.map((c) => [c.id, c.defaultDir])));
+  }, [categories]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -394,14 +407,119 @@ export function SettingsView({
               >
                 Default Download Folder
               </label>
-              <input
-                id="default-output-dir"
-                type="text"
-                required
-                value={defaultOutputDir}
-                onChange={(e) => setDefaultOutputDir(e.target.value)}
-                className="w-full rounded-xl border border-white/[0.10] bg-[#09090C] px-3.5 py-2.5 text-zinc-100 outline-none focus:border-white/45"
-              />
+              <div className="flex gap-2">
+                <input
+                  id="default-output-dir"
+                  type="text"
+                  required
+                  value={defaultOutputDir}
+                  onChange={(e) => setDefaultOutputDir(e.target.value)}
+                  className="av-input h-10 flex-1 px-3.5"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void api
+                      .pickFolder(defaultOutputDir)
+                      .then((picked) => {
+                        if (picked) setDefaultOutputDir(picked);
+                      })
+                      .catch((err) =>
+                        setErrorMsg(
+                          err instanceof Error ? err.message : String(err)
+                        )
+                      );
+                  }}
+                  className="av-btn-secondary h-10 shrink-0 px-3.5 text-xs"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Browse…
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Missing folders are created automatically when saved. Default category subfolders move with this path.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#09090C] p-3.5">
+              <div>
+                <h3 className="text-xs font-semibold text-white">
+                  Category Download Folders
+                </h3>
+                <p className="mt-0.5 text-[11px] text-zinc-500">
+                  Set custom folders for Videos, Music, Documents, Archives, Programs, and Other.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
+                  >
+                    <span className="w-24 shrink-0 truncate font-medium text-zinc-200">
+                      {cat.name}
+                    </span>
+                    <input
+                      type="text"
+                      value={catDirs[cat.id] ?? cat.defaultDir}
+                      onChange={(e) =>
+                        setCatDirs((prev) => ({
+                          ...prev,
+                          [cat.id]: e.target.value,
+                        }))
+                      }
+                      className="av-input h-9 min-w-[180px] flex-1 px-3 text-[11.5px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void api
+                          .pickFolder(catDirs[cat.id] ?? cat.defaultDir)
+                          .then((picked) => {
+                            if (picked) {
+                              setCatDirs((prev) => ({
+                                ...prev,
+                                [cat.id]: picked,
+                              }));
+                            }
+                          })
+                          .catch((err) =>
+                            setErrorMsg(
+                              err instanceof Error ? err.message : String(err)
+                            )
+                          );
+                      }}
+                      className="av-btn-secondary h-9 shrink-0 px-3 text-[11px]"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      Browse
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingCatId === cat.id}
+                      onClick={async () => {
+                        const target = (catDirs[cat.id] ?? cat.defaultDir).trim();
+                        if (!target) return;
+                        setSavingCatId(cat.id);
+                        setErrorMsg(null);
+                        try {
+                          await onUpdateCategoryDir(cat.id, target);
+                          setStatusMsg(`${cat.name} folder updated (created if missing).`);
+                        } catch (err: unknown) {
+                          setErrorMsg(
+                            err instanceof Error ? err.message : String(err)
+                          );
+                        } finally {
+                          setSavingCatId(null);
+                        }
+                      }}
+                      className="av-btn-primary h-9 shrink-0 px-3 text-[11px]"
+                    >
+                      {savingCatId === cat.id ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2.5 pt-1">
